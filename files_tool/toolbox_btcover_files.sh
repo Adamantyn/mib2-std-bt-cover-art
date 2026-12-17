@@ -4,6 +4,8 @@
 #                        copy is on trial and the unit falls back to the factory file after 3 starts without confirm.
 #   step 2  receiver     the wireless adapter program gets the cover receiver        (known software versions only)
 #   step 3  full square  the skin's view file shows the cover without the margin     (known software versions only)
+#                        OFF by default: SQUARE=yes switches it on. On a US PQ 0478 unit the view file this step
+#                        writes kept the unit from starting (2026-12-17). Do not use it until that is fixed.
 # Nothing of the unit's software is on the card: the tool (btcover_files/hmipatch) changes the unit's own files with
 # the small patch files in btcover_files/patches/ and checks every file by sha256 before and after.
 # A step that does not know the unit's file changes nothing and says so. Steps 2 and 3 are not started when step 1
@@ -138,7 +140,11 @@ fi
 say "  screen: patched image is on the unit."
 . $RW
 say "Step 2 of 3: receiver"; receiver install; r2=$?
-say "Step 3 of 3: full square"; square install; r3=$?
+if [ "$SQUARE" = yes ]; then
+	say "Step 3 of 3: full square"; square install; r3=$?
+else
+	say "Step 3 of 3: full square: switched off (default). Not changed."; r3=1
+fi
 sync
 . $RO
 say "Result: screen OK, receiver $r2, full square $r3   (0 = OK, 1 = not done)"
