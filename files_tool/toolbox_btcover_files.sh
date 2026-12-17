@@ -115,6 +115,42 @@ square() {   # $1 = install | undo
 	return $r
 }
 
+# verify : read-only check of every file this tool handles, after the steps. Sets VR (0 = all as expected).
+verify() {
+	VR=0
+	HMI=$X/tsd/hmi/tsd.mibstd2.hmi.ifs
+	STS=$X/tsd/bin/system/startup
+	say "Check of the unit's files (read only):"
+	$T probe $HMI > /dev/null 2>&1; c=$?
+	if [ $c = 0 ]; then say "  factory screen file: unpatched, as it must be"; else say "  factory screen file: NOT as expected (code $c)"; VR=1; fi
+	$T probe $CAR > /dev/null 2>&1; c=$?
+	if [ $c = 3 ]; then say "  patched screen copy: is the patched image"; else say "  patched screen copy: NOT as expected (code $c)"; VR=1; fi
+	$T startupprobe $STS > /dev/null 2>&1; c=$?
+	M=`ls -l $STS | while read m rest; do echo $m; done`
+	if [ $c = 3 -a -x $STS ] && ksh -n $STS > /dev/null 2>&1; then say "  start script: has the fall back block, runs through the syntax check, mode $M"; else say "  start script: NOT as expected (code $c, mode $M)"; VR=1; fi
+	if [ "$M" != "-rwxrwxrwx" ]; then say "  start script: mode is $M, expected -rwxrwxrwx"; VR=1; fi
+	TV=
+	[ -f $X/tsd/var/carifs.try ] && read TV < $X/tsd/var/carifs.try
+	case "$TV" in
+		0|1|2|ok) say "  restart counter: $TV" ;;
+		*) say "  restart counter: '$TV' NOT as expected"; VR=1 ;;
+	esac
+	fits $A adapter
+	if [ $ST = 3 -a -x $A ]; then say "  receiver: is the patched program, can run"
+	elif [ $ST = 0 -a -x $A ]; then say "  receiver: unpatched program (step 2 not done)"
+	else say "  receiver: NOT as expected (code $ST)"; VR=1; fi
+	for f in $X/tsd/hmi/Resources/skin*/viewhandler.zip; do
+		[ -f $f ] || continue
+		d=${f%/viewhandler.zip}; d=${d##*/}
+		fits $f view
+		if [ $ST = 0 ]; then say "  view file $d: unpatched, as it must be"
+		elif [ $ST = 3 ]; then say "  view file $d: PATCHED (full square)"; [ "$SQUARE" = yes ] || VR=1
+		else say "  view file $d: not a file the patch files know (left alone)"; fi
+	done
+	if [ $VR = 0 ]; then say "Check result: all files as expected."
+	else say "Check result: SOMETHING IS NOT AS EXPECTED. Do not restart. Run the undo (MODE=undo) first."; fi
+}
+
 if [ "$MODE" = undo ]; then
 	say "btcover_files UNDO: 3 parts back, in reverse order"
 	. $RW
@@ -148,6 +184,7 @@ fi
 sync
 . $RO
 say "Result: screen OK, receiver $r2, full square $r3   (0 = OK, 1 = not done)"
+verify
 say "If something was installed in this run: restart (hold the power knob about 10 s), check the unit,"
 say "then RUN THIS ONE MORE TIME to make the screen part permanent."
 rm -f $T; sync
