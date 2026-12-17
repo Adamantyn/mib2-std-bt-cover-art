@@ -1,0 +1,6 @@
+.DS_Store
+# private files of your own unit: never commit
+undo_program*.bin
+btcover_files/undo/
+run_*.txt
+*.before_btcover

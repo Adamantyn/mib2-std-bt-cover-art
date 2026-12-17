@@ -1,0 +1,148 @@
+#!/bin/ksh
+# btcover_files: Bluetooth music cover picture, the three changes on the unit's own files, step by step.
+#   step 1  screen       the unit's screen image is patched on the unit. The factory file is not touched; the patched
+#                        copy is on trial and the unit falls back to the factory file after 3 starts without confirm.
+#   step 2  receiver     the wireless adapter program gets the cover receiver        (known software versions only)
+#   step 3  full square  the skin's view file shows the cover without the margin     (known software versions only)
+# Nothing of the unit's software is on the card: the tool (btcover_files/hmipatch) changes the unit's own files with
+# the small patch files in btcover_files/patches/ and checks every file by sha256 before and after.
+# A step that does not know the unit's file changes nothing and says so. Steps 2 and 3 are not started when step 1
+# did not end with a patched screen image.
+# Run 1: installs. Restart. Run 2 (same script): confirms the screen part (permanent) and reports the state.
+# MODE=undo : everything back, in reverse order.
+# Old files: adapter program beside the file (.before_btcover) and on the card; view file on the card
+# (btcover_files/undo/). Keep that folder: the undo needs it.
+# Records on the card: btcover_files/filesN.txt (this script), screenN.txt / screen_undoN.txt (step 1). Status lines only.
+CARD=$i
+[ -z "$CARD" ] && CARD=${0%/*}
+[ -d "$CARD/btcover_files" ] || CARD=/media/mp000
+i=$CARD
+export i
+X=$BTCOVER_TEST_ROOT
+D=$CARD/btcover_files
+CAR=$X/tsd/hmi/tsd.mibstd2.hmi.car.ifs
+A=$X/tsd/bin/wirelessadapter/tsd.mibstd2.system.wirelessadapter.main
+RW=$X/tsd/etc/persistence/esd/scripts/util_mount.sh
+RO=$X/tsd/etc/persistence/esd/scripts/util_mount_ro.sh
+T=$X/tmp/hmipatch.files
+if [ ! -s $D/hmipatch ] && [ -z "$BTCOVER_TEST_TOOL" ]; then echo "ERROR: btcover_files/hmipatch missing on the card. Nothing changed."; exit 0; fi
+[ -n "$BTCOVER_TEST_TOOL" ] && cp $BTCOVER_TEST_TOOL $T || cp $D/hmipatch $T
+chmod 755 $T
+n=1
+while [ -f $D/files$n.txt ]; do n=$((n+1)); done
+R=$D/files$n.txt
+say() { echo "$*"; echo "$*" >> $R; }
+same() { $T same $1 $2 > /dev/null 2>&1; }
+date > $R
+if ! same $T $T; then say "ERROR: the tool does not run on this unit. Nothing changed."; rm -f $T; sync; exit 0; fi
+if [ ! -f $RW ] || [ ! -f $RO ]; then say "ERROR: the unit's mount helper scripts were not found. Nothing changed."; rm -f $T; sync; exit 0; fi
+mkdir -p $D/undo
+
+# fits FILE KIND : which patch file is for FILE. Sets PF and ST (0 = fits, stock file; 3 = file is already patched; 4 = unknown)
+fits() {
+	PF=""; ST=4
+	for p in $D/patches/$2_*.btp; do
+		[ -f $p ] || continue
+		$T check $1 $p > /dev/null 2>&1; c=$?
+		if [ $c = 0 ] || [ $c = 3 ]; then PF=$p; ST=$c; return; fi
+	done
+}
+# swap WANTED TARGET : the new file starts as "cp -p" of the old one (same rights), gets the content, is compared,
+# renamed over the target and compared again
+swap() {
+	cp -p $2 $2.new && cat $1 > $2.new && same $2.new $1 && mv -f $2.new $2
+	rm -f $2.new
+	sync
+	same $2 $1
+}
+# install FILE KIND UNDOFILE LABEL
+install() {
+	fits $1 $2
+	if [ $ST = 3 ]; then say "  $4: already done."; return 0; fi
+	if [ $ST != 0 ]; then say "  $4: this unit's file is not one the patch files know. Not changed."; ls -l $1 >> $R 2>&1; return 1; fi
+	pn=${PF##*/}; say "  $4: patch file $pn"
+	cp $1 $3; sync
+	if ! same $1 $3; then say "  $4: ERROR, the old file could not be saved on the card. Not changed."; rm -f $3; return 1; fi
+	cp -p $1 $1.new
+	$T apply $1 $PF $1.new >> $R 2>&1; a=$?
+	$T check $1.new $PF > /dev/null 2>&1; c=$?
+	if [ $a != 0 ] || [ $c != 3 ]; then rm -f $1.new; sync; say "  $4: ERROR, the patched file could not be made ($a $c). Not changed."; return 1; fi
+	mv -f $1.new $1; sync
+	$T check $1 $PF > /dev/null 2>&1; c=$?
+	if [ $c = 3 ]; then say "  $4: done and verified."; return 0; fi
+	say "  $4: ERROR after the swap ($c), putting the old file back."
+	swap $3 $1; say "  $4: old file back: $?  (0 = yes)"
+	return 1
+}
+# undo FILE KIND UNDOFILE LABEL
+undo() {
+	fits $1 $2
+	if [ $ST = 0 ]; then say "  $4: the unit has the unpatched file. Nothing to undo."; return 0; fi
+	if [ $ST != 3 ]; then say "  $4: this unit's file is not one the patch files know. Not changed."; return 1; fi
+	OLD=""
+	for o in $1.before_btcover $3; do
+		[ -f $o ] || continue
+		$T check $o $PF > /dev/null 2>&1 && OLD=$o
+	done
+	if [ -z "$OLD" ]; then say "  $4: no saved old file found (card folder btcover_files/undo). Not changed."; return 1; fi
+	if swap $OLD $1; then say "  $4: old file back and verified."; rm -f $1.before_btcover; return 0; fi
+	say "  $4: ERROR, the old file is not back. Run this again."
+	return 1
+}
+receiver() {   # $1 = install | undo
+	if [ ! -f $A ]; then say "  receiver: adapter program not found. Not changed."; return 1; fi
+	if [ $1 = install ]; then
+		fits $A adapter
+		[ $ST = 0 ] && [ ! -f $A.before_btcover ] && cp -p $A $A.before_btcover
+		install $A adapter $D/undo/adapter.old receiver; r=$?
+		if [ $r = 0 ] && [ ! -x $A ]; then say "  receiver: ERROR, the program lost its run permission; putting the old file back."; undo $A adapter $D/undo/adapter.old receiver; return 1; fi
+		return $r
+	fi
+	undo $A adapter $D/undo/adapter.old receiver
+}
+square() {   # $1 = install | undo
+	r=1; k=0
+	for f in $X/tsd/hmi/Resources/skin*/viewhandler.zip; do
+		[ -f $f ] || continue
+		k=$((k+1)); d=${f%/viewhandler.zip}; d=${d##*/}
+		$1 $f view $D/undo/viewhandler_$d.old "full square ($d)"; q=$?
+		[ $k = 1 ] && r=$q
+		[ $q != 0 ] && r=1
+	done
+	if [ $k = 0 ]; then say "  full square: no view file found. Not changed."; fi
+	return $r
+}
+
+if [ "$MODE" = undo ]; then
+	say "btcover_files UNDO: 3 parts back, in reverse order"
+	. $RW
+	say "Step 3 of 3: full square"; square undo
+	say "Step 2 of 3: receiver"; receiver undo
+	sync
+	. $RO
+	say "Step 1 of 3: screen (own record screen_undoN.txt)"
+	rm -f $T
+	ksh $CARD/btcover_files_screen_undo.sh
+	say "Undo finished. Restart the unit (hold the power knob about 10 s)."
+	sync; exit 0
+fi
+
+say "btcover_files: Bluetooth cover picture, 3 steps"
+say "Step 1 of 3: screen (own record screenN.txt)"
+ksh $CARD/btcover_files_screen.sh
+$T probe $CAR > /dev/null 2>&1
+if [ $? != 3 ]; then
+	say "Step 1 did not end with a patched screen image. Steps 2 and 3 not started."
+	rm -f $T; sync; exit 0
+fi
+say "  screen: patched image is on the unit."
+. $RW
+say "Step 2 of 3: receiver"; receiver install; r2=$?
+say "Step 3 of 3: full square"; square install; r3=$?
+sync
+. $RO
+say "Result: screen OK, receiver $r2, full square $r3   (0 = OK, 1 = not done)"
+say "If something was installed in this run: restart (hold the power knob about 10 s), check the unit,"
+say "then RUN THIS ONE MORE TIME to make the screen part permanent."
+rm -f $T; sync
+exit 0

@@ -1,0 +1,202 @@
+# MIB2 Standard Bluetooth Cover Art
+
+**Bluetooth cover art** for the **MIB2 Standard** head unit (*TechniSat MST2*, PQ): the phone's album cover on the
+Bluetooth music screen. The factory software has no such function.
+
+Two tools, both run on the unit from an SD card through the MIB STD2 Toolbox. One patches the Bluetooth module,
+the other patches three files on the unit. Every result below carries a status tag; read the tags before you trust a row.
+
+**Not affiliated with Volkswagen AG, the Volkswagen Group, TechniSat or Alps. You apply all of this at your own risk.** See [Safety](#safety).
+
+## Overview
+
+- **Two tools:** `module_tool/` changes the program inside the Bluetooth module, `files_tool/` changes the screen, the receiver and the skin on the unit. Both are needed for a cover to show.
+- **Order:** module first, files second.
+- **No factory files:** nothing from the unit's software is in this repository. The tools change the files your own unit already has, from small patch files that hold only this project's bytes and check values.
+- **Exact match or nothing:** a file or module program that is not exactly the one a patch file was made for is skipped or refused. Nothing of it is changed.
+- **Undo:** each tool has its own. The screen part also restores itself after failed starts.
+- **Phone:** it must offer the cover over Bluetooth (AVRCP 1.6 cover art). Seen working: Android with Spotify.
+
+## Acronyms & definitions
+
+- **MIB2 Standard / MST2** – the TechniSat-built head unit (Composition Media, Discover Media), not the Harman MIB2 High.
+- **PQ / ZR** – vehicle platform variants of the unit software.
+- **nav / no nav** – unit with navigation (package folder `cpu`) or without it (package folder `cpuplus`). Their files differ.
+- **UGZZF** – the Alps Bluetooth / Wi-Fi module on the unit's main board.
+- **Toolbox** – the MIB STD2 Toolbox. Its entry `Tools -> Run toolbox.sh` runs the file `toolbox.sh` from the root of the card.
+- **Receiver** – this project's code added to the unit's wireless adapter program; it takes the picture from the module.
+- **Skin / view file** – `viewhandler.zip`, the screen layouts of a skin.
+- **Patch file** – `.btp` (unit files) or `.covp` (module program): changed bytes plus check values, no factory content.
+
+## Cover art on one screen
+
+```plaintext
+phone  --AVRCP cover art-->  Bluetooth module (patched program)
+                                  |  own frames 0x21f0..0x21f3
+                                  v
+                             wireless adapter program (receiver added)
+                                  |  writes /tmp/btcover.jpg  (memory, one picture, overwritten per track)
+                                  v
+                             Bluetooth music screen (patched screen file)
+                                  |
+                                  v
+                             cover fills its square (patched skin)
+```
+
+| Part | Tool | What is changed | Goes back by |
+|---|---|---|---|
+| Module program | module tool | about 2 KB added to the UGZZF program | module undo |
+| Screen | files tool | a patched copy; the factory screen file stays | restart counter, or files undo |
+| Receiver | files tool | the wireless adapter program | files undo |
+| Full square | files tool | two or three views in the skin | files undo |
+
+Three things that trip people up:
+
+1. **Run the files tool twice.** The second run, after a good restart, makes the screen part permanent. Without it the unit returns to the factory screen at the 4th start.
+2. **The restart counter covers the screen file only.** Not the receiver, the skin, the start script or the module.
+3. **The module write takes 10 to 14 minutes.** Power and card stay in until it says FINISHED.
+
+## Status tags
+
+| Tag | Meaning |
+|---|---|
+| **Unit** | Ran on a real unit and worked. |
+| **Built** | Made from the update package; the unit tool reproduces the result on a computer. Never started a unit. Treat it as a lead, not a fact. |
+| **Desk** | Passed against an emulator or a rehearsal folder only. |
+| **Stops** | The tool refuses and writes nothing. No cover on this version yet. |
+| **None** | No patch file exists. |
+
+Tags apply per part, so a version with one **Unit** row can still have an untested part.
+
+## Supported unit software
+
+| Unit software | Screen | Receiver | Full square |
+|---|---|---|---|
+| US PQ 0478 (3G0919360JP), nav | **Unit** | **Unit** | **Unit** (skin1; ran in another zip packing, this packing **Desk**) |
+| US PQ 0605, no nav | **Unit** | **Built** | **Built** (skin1) |
+| EU PQ 0478 (3G0919360JL), nav | **Built** | **Built** | **Built** (skin1, skin4) |
+| EU PQ 0480 (3G0919360QT), nav | **Built** | **Built** | **Built** (skin1, skin4) |
+| EU PQ 0604, nav | **Built** | **Built** | **Built** (skin1, skin4) |
+| EU PQ 0480 (3G0919360QT), no nav | **Built** | **Built** | **Built** (skin1, skin4) |
+| EU PQ 0478 (3G0919360JL), no nav | **Stops** (too little free room in the screen file) | **Built** | **Built** (skin1, skin4) |
+| EU PQ 0604, no nav | **Stops** (too little free room in the screen file) | **Built** | **Built** (skin1, skin4) |
+
+Other versions: the screen step may still fit; receiver and full square are skipped until a patch file is made (`src/`).
+
+## Supported Bluetooth modules
+
+| Module | Hardware type | Firmware | Date | Functions | State |
+|---|---|---|---|---|---|
+| Alps UGZZF-1 01A | 0x101A | D408 | 2015-05-15 | Bluetooth + Wi-Fi | **Unit** |
+| Alps UGZZF-1 A1A | 0x1A1A | C300 | 2017-03-28 | Bluetooth + Wi-Fi | **Unit** |
+| Alps UGZZF-1 A1A | 0x1A1A | C194 | 2016-04-25 | Bluetooth + Wi-Fi | **None** |
+| Alps UGZZF-1 01A | 0x101A | D366 | 2014-07-18 | Bluetooth + Wi-Fi | **None** |
+| Alps UGZZF-2 01A | 0x201A | D408 | | Bluetooth only | not tried |
+| Alps UGZZF-2 A1A | 0x2A1A | C194 / C300 | | Bluetooth only | not tried |
+
+Picking C300 or D408 automatically in one run: **Desk**. Each was written to a unit with a single patch file.
+
+Firmware files in the update packages (`bluetooth/btfirmware`): `20150522_UGZZF_X101A_D408.mot`, `20170328_UGZZF_X1A1A_C300.mot`.
+
+| Unit software | Hardware 01A gets | Hardware A1A gets |
+|---|---|---|
+| 0138 (EU PQ) | D366 | - |
+| 0253 (US PQ) | D408 | - |
+| 0367 (US PQ) | D408 | C194 |
+| 0478 (US PQ), 0480 (EU ZR), 0516 (EU SE ZR), 0604 (EU PQ) | D408 | C300 |
+
+The module tool writes only when the whole program in the module is exactly stock D408 or stock C300.
+The UGZZF-2 variants were not available: whether they carry the same program is not known.
+
+## Install
+
+Needed: the MIB STD2 Toolbox on the unit, an SD card (FAT32). Each step puts one script on the root of the card
+under the name `toolbox.sh`, then `Tools -> Run toolbox.sh` on the unit.
+
+### Step 1: Bluetooth module
+
+Copy to the root of the card:
+
+```plaintext
+module_tool/btcover_module/           (the whole folder)
+module_tool/btcover_module_run.sh
+```
+
+1. **Info.** Copy `toolbox_btcover_module_info.sh` to the root as `toolbox.sh`. Wait a minute after the unit has started, press `Run toolbox.sh`. It writes nothing. Expected: hardware 1A1A firmware C300, or hardware 101A firmware D408, and "stock". Anything else: stop here. Switch the unit off and on.
+2. **Install.** Replace `toolbox.sh` with a copy of `toolbox_btcover_module_install.sh`. Press `Run toolbox.sh`. The tool reads the program, checks it, saves it on the card (`btcover_module/undo_program_*.bin`), writes, lets the module checksum it and reads it all back. 10 to 14 minutes. Do not switch off, do not pull the card. If it is cut off: leave the unit on and press `Run toolbox.sh` again.
+3. **Restart.** Hold the power knob about 10 s. Bluetooth works as before. No cover yet.
+
+Undo: `toolbox_btcover_module_undo.sh` as `toolbox.sh`. Settings, address and pairings of the module are not touched by install or undo.
+
+### Step 2: files on the unit
+
+Copy to the root of the card:
+
+```plaintext
+files_tool/btcover_files/             (the whole folder)
+files_tool/btcover_files_screen.sh
+files_tool/btcover_files_screen_undo.sh
+```
+
+1. **Install.** Replace `toolbox.sh` with a copy of `toolbox_btcover_files.sh`. Press `Run toolbox.sh`. Old files are kept on the card in `btcover_files/undo/`.
+2. **Restart.** Hold the power knob about 10 s. Check that the unit works.
+3. **Confirm.** Press `Run toolbox.sh` once more. Only this makes the screen part permanent.
+4. **Play.** Connect the phone, play music over Bluetooth.
+
+Undo: the same script with the line `MODE=undo` at the top of `toolbox.sh`. All three parts go back.
+
+## Automatic restore
+
+After the install the unit counts its starts. Without the confirm run, **the 4th start uses the factory screen file again**.
+If the screen does not come up: restart up to 3 times (power knob, about 10 s each), the next start is on the factory screen.
+
+Covered: the screen file. Not covered: receiver, skin, start script, Bluetooth module. Those go back by undo only.
+
+## Patch files
+
+The tool tries every patch file and takes the one whose check values fit. Nothing to choose.
+
+| File | For |
+|---|---|
+| `adapter_us0478.btp` | receiver, US PQ 0478 nav |
+| `adapter_0605.btp` | receiver, US PQ 0605 no nav and EU PQ 0604 no nav (same adapter program) |
+| `adapter_eu0478nav.btp` | receiver, EU PQ 0478 and 0480 nav |
+| `adapter_eu0478plus.btp` | receiver, EU PQ 0478 and 0480 no nav |
+| `adapter_eu0604nav.btp` | receiver, EU PQ 0604 nav |
+| `view_us0478.btp`, `view_0605.btp` | full square, skin1 of US PQ 0478 nav / US PQ 0605 no nav |
+| `view_eu*_skin1/4.btp` | full square, EU nav units |
+| `view_eu*_nonav_skin1/4.btp` | full square, EU no nav units |
+| `c300.covp`, `d408.covp` | module program, firmware C300 / D408 |
+
+## Sources
+
+- [`src/hmipatch/`](src/hmipatch): unit tool for the files (screen patch, `apply` / `check` of patch files; own inflate and sha256)
+- [`src/btmodtool/`](src/btmodtool): unit tool for the module; `mk_cover_patch.py` makes `.covp` files
+- [`src/receiver/`](src/receiver): the receiver and the tool that adds it to an adapter program
+- [`src/module_patch/`](src/module_patch): the cover code for the module and an SH-2A assembler
+- [`src/view_patch/`](src/view_patch): finds and changes the cover padding in the skin's music views
+- [`src/maker/`](src/maker): makes `.btp` patch files from a stock file and a changed file
+
+The build scripts are as used during development. They expect clang, ld.lld and paths to a unit's own libraries,
+a stock adapter program and stock module programs. None of those are included; point the paths at your own copies.
+
+## Safety
+
+- **Own risk.** The tools change the software of the head unit and of its Bluetooth module. It can leave the unit or its Bluetooth not working and may void the warranty. Nobody but you is responsible for your unit or your car.
+- **Module write.** If it fails and the repeat does not work, the way back is an SPI clip on the module's flash chip (MX25L6406E) and a full backup read made before. Without that, Bluetooth may be gone.
+- **Keep the card.** The undo files are on it.
+- **Private files.** `undo_program_*.bin`, anything read from the module and `btcover_files/undo/` belong to your unit. Do not post them. The records (`*.txt`) hold numbers only.
+- **Do it parked.** Engine off or charger on; not while driving.
+
+## Disclaimer
+
+Not affiliated with, endorsed by or connected to Volkswagen AG, the Volkswagen Group, TechniSat or Alps.
+All names are used only to say what the tools are for.
+
+## License
+
+MIT, see [LICENSE](LICENSE). It covers this project's own code and patch files; no factory software is included.
+
+## Acknowledgments
+
+- MIB STD2 Toolbox (YOX, Olli & lprot): runs the scripts on the unit through `Run toolbox.sh`.
