@@ -4,7 +4,7 @@
 Bluetooth music screen. The factory software has no such function.
 
 Two tools, both run on the unit from an SD card through the MIB STD2 Toolbox. One patches the Bluetooth module,
-the other patches three files on the unit. Every result below carries a status tag; read the tags before you trust a row.
+the other patches three files on the unit and adds a fall back block to the unit's start script. Every result below carries a status tag; read the tags before you trust a row.
 
 **Not affiliated with Volkswagen AG, the Volkswagen Group, TechniSat or Alps. You apply all of this at your own risk.** See [Safety](#safety).
 
@@ -13,7 +13,7 @@ the other patches three files on the unit. Every result below carries a status t
 - **Two tools:** `module_tool/` changes the program inside the Bluetooth module, `files_tool/` changes the screen, the receiver and the skin on the unit. Both are needed for a cover to show.
 - **Order:** module first, files second.
 - **No factory files:** nothing from the unit's software is in this repository. The tools change the files your own unit already has, from small patch files that hold only this project's bytes and check values.
-- **Exact match or nothing:** a file or module program that is not exactly the one a patch file was made for is skipped or refused. Nothing of it is changed.
+- **Exact match or nothing:** the module program, the adapter program and the skin must be exactly the ones a patch file was made for; otherwise that part is skipped or refused and nothing of it is changed. The screen part has no patch file: the tool reads your screen file and stops, writing nothing, when it does not find what it expects.
 - **Undo:** each tool has its own. The screen part also restores itself after failed starts.
 - **Phone:** it must offer the cover over Bluetooth (AVRCP 1.6 cover art). Seen working: Android with Spotify.
 
@@ -47,6 +47,7 @@ phone  --AVRCP cover art-->  Bluetooth module (patched program)
 |---|---|---|---|
 | Module program | module tool | about 2 KB added to the UGZZF program | module undo |
 | Screen | files tool | a patched copy; the factory screen file stays | restart counter, or files undo |
+| Start script | files tool | a short block that picks the patched screen copy and counts the starts (`/tsd/bin/system/startup`; old one kept beside it) | files undo |
 | Receiver | files tool | the wireless adapter program | files undo |
 | Full square | files tool | two or three views in the skin | files undo |
 
@@ -129,7 +130,7 @@ module_tool/btcover_module/           (the whole folder)
 module_tool/btcover_module_run.sh
 ```
 
-1. **Info.** Copy `toolbox_btcover_module_info.sh` to the root as `toolbox.sh`. Wait a minute after the unit has started, press `Run toolbox.sh`. It writes nothing. Expected: hardware 1A1A firmware C300, or hardware 101A firmware D408, and "stock". Anything else: stop here. Switch the unit off and on.
+1. **Info.** Copy `toolbox_btcover_module_info.sh` to the root as `toolbox.sh`. Wait a minute after the unit has started, press `Run toolbox.sh`. It writes nothing. Expected: hardware 1A1A firmware C300, or hardware 101A firmware D408, and "stock". Anything else: stop here, this module is not supported.
 2. **Install.** Replace `toolbox.sh` with a copy of `toolbox_btcover_module_install.sh`. Press `Run toolbox.sh`. The tool reads the program, checks it, saves it on the card (`btcover_module/undo_program_*.bin`), writes, lets the module checksum it and reads it all back. 10 to 14 minutes. Do not switch off, do not pull the card. If it is cut off: leave the unit on and press `Run toolbox.sh` again.
 3. **Restart.** Hold the power knob about 10 s. Bluetooth works as before. No cover yet.
 
@@ -177,7 +178,7 @@ The tool tries every patch file and takes the one whose check values fit. Nothin
 
 ## Sources
 
-- [`src/hmipatch/`](src/hmipatch): unit tool for the files (screen patch, `apply` / `check` of patch files; own inflate and sha256)
+- [`src/hmipatch/`](src/hmipatch): unit tool for the files (screen patch, `apply` / `check` of patch files; own LZO, inflate and sha256 code)
 - [`src/btmodtool/`](src/btmodtool): unit tool for the module; `mk_cover_patch.py` makes `.covp` files
 - [`src/receiver/`](src/receiver): the receiver and the tool that adds it to an adapter program
 - [`src/module_patch/`](src/module_patch): the cover code for the module and an SH-2A assembler
@@ -203,3 +204,7 @@ All names are used only to say what the tools are for.
 ## License
 
 MIT, see [LICENSE](LICENSE). It covers this project's own code and patch files; no factory software is included.
+
+## Acknowledgments
+
+- MIB STD2 Toolbox (YOX, Olli & lprot): runs the scripts on the unit through `Run toolbox.sh`.
