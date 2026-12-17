@@ -63,7 +63,6 @@ Three things that trip people up:
 | **Unit** | Ran on a real unit and worked. |
 | **Built** | Made from the update package; the unit tool reproduces the result on a computer. Never started a unit. Treat it as a lead, not a fact. |
 | **Desk** | Passed against an emulator or a rehearsal folder only. |
-| **Stops** | The tool refuses and writes nothing. No cover on this version yet. |
 | **None** | No patch file exists. |
 
 Tags apply per part, so a version with one **Unit** row can still have an untested part.
@@ -78,8 +77,12 @@ Tags apply per part, so a version with one **Unit** row can still have an untest
 | EU PQ 0480 (3G0919360QT), nav | **Built** | **Built** | **Built** (skin1, skin4) |
 | EU PQ 0604, nav | **Built** | **Built** | **Built** (skin1, skin4) |
 | EU PQ 0480 (3G0919360QT), no nav | **Built** | **Built** | **Built** (skin1, skin4) |
-| EU PQ 0478 (3G0919360JL), no nav | **Stops** (too little free room in the screen file) | **Built** | **Built** (skin1, skin4) |
-| EU PQ 0604, no nav | **Stops** (too little free room in the screen file) | **Built** | **Built** (skin1, skin4) |
+| EU PQ 0478 (3G0919360JL), no nav | **Built**, moved form | **Built** | **Built** (skin1, skin4) |
+| EU PQ 0604, no nav | **Built**, moved form | **Built** | **Built** (skin1, skin4) |
+
+**Moved form:** the screen patch needs 928 bytes of free room behind `MIBHMI.jxe` inside the screen file. Where there is
+less (EU 0478 and 0604 no nav: 288 and 744 bytes), the tool moves the files behind it up by 64 KB. This form started
+the screen program in an emulator (made from the 0605 file); it has never run on a unit.
 
 Other versions: the screen step may still fit; receiver and full square are skipped until a patch file is made (`src/`).
 

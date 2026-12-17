@@ -533,6 +533,8 @@ static void patch_rom(void) {
 
 /* ================= the image ================= */
 #define BLKSZ 65536u
+#define SLACK 8192u     /* most the class file may grow */
+static int force_move;     /* test switch "patchmove": move the files behind even when there is room */
 static int do_patch(const char *inp, const char *outp, int probe) {
     u32 dl; u8 *d = slurp(inp, &dl);
     need(dl > 0x200 && g32(d + 0x20) == 0x104 && cks(d, 0x104) == 0, "not a screen image file (header)");
@@ -568,7 +570,7 @@ static int do_patch(const char *inp, const char *outp, int probe) {
     for (q = dir; g16(img + q); q += g16(img + q))
         if ((g32(img + q + 8) & 0xf000) == 0x8000) { u32 fo = g32(img + q + 24); if (fo > joff && fo < nxt) nxt = fo; }
     need(nxt >= joff + jsz, "files overlap");
-    u32 room = nxt - joff - jsz; for (u32 k = joff + jsz; k < nxt; k++) if (img[k]) { room = 0; break; }
+    u32 room = nxt - joff - jsz, padok = 1, behind = nxt != image_size - 4; for (u32 k = joff + jsz; k < nxt; k++) if (img[k]) { room = 0; padok = 0; break; }
     /* the zip */
     u8 *jx = img + joff; need(jx[0] == 'P' && jx[1] == 'K', "MIBHMI.jxe is not a zip");
     u32 eo = jsz - 22; while (eo > 0 && g32(jx + eo) != 0x06054b50) eo--;
@@ -591,10 +593,28 @@ static int do_patch(const char *inp, const char *outp, int probe) {
     say("screen image %u bytes, unpacked %u, %u files; MIBHMI.jxe %u bytes, free behind it %u; class file %u bytes\n", dl, isz, nfiles, jsz, room, rcs);
     /* the patch: the zip's tail is taken out of the way first */
     u32 tail_at = data_at + rcs, tail_len = jsz - tail_at; u8 *tail = malloc(tail_len + 1); need(tail, "not enough memory"); memcpy(tail, jx + tail_at, tail_len);
-    rom = jx + data_at; olen = rcs; maxlen = rcs + room;
+    /* the class file is changed in a work copy, so that its new length is known before anything in the image moves */
+    u8 *work = malloc(rcs + SLACK + 16); need(work, "not enough memory"); memcpy(work, jx + data_at, rcs); memset(work + rcs, 0, SLACK + 16);
+    rom = work; olen = rcs; maxlen = rcs + SLACK;
     patch_rom();
-    u32 grow = cur - olen; need(grow <= room, "does not fit");
-    if (probe) { say("probe only: this image can be patched (+%u bytes of %u free)\n", grow, room); return 0; }
+    u32 grow = cur - olen, sh = 0;
+    if (force_move && padok && behind) room = 0;
+    if (grow > room) {      /* too little padding behind MIBHMI.jxe: the files behind it move up by whole 64 KB blocks,
+                               so every packed block behind the gap stays byte for byte what the factory file has */
+        need(padok && behind, "no room behind MIBHMI.jxe and the bytes behind it are not plain padding");
+        sh = (grow - room + BLKSZ - 1) / BLKSZ * BLKSZ;
+    }
+    if (probe) { say("probe only: this image can be patched (+%u bytes, %u free%s)\n", grow, room, sh ? "; the files behind move up by 64 KB" : ""); return 0; }
+    if (sh) {
+        u8 *ni = realloc(img, isz + sh + 16); need(ni, "not enough memory"); img = ni; jx = img + joff;
+        memmove(img + nxt + sh, img + nxt, isz - nxt); memset(img + nxt, 0, sh);
+        u32 moved = 0;
+        for (q = dir; g16(img + q); q += g16(img + q))
+            if ((g32(img + q + 8) & 0xf000) == 0x8000) { u32 fo = g32(img + q + 24); if (fo >= nxt) { p32(img + q + 24, fo + sh); moved++; } }
+        isz += sh; image_size += sh; p32(img + 8, image_size); nblk = (isz + BLKSZ - 1) / BLKSZ;
+        say("no room behind MIBHMI.jxe (%u free, %u needed): %u files behind it moved up by %u bytes, image now %u\n", room, grow, moved, sh, isz);
+    }
+    memcpy(jx + data_at, work, cur); rom = jx + data_at;
     memcpy(jx + data_at + cur, tail, tail_len);
     u32 crc = crc32z(rom, cur); u8 body[12]; p32(body, crc); p32(body + 4, cur); p32(body + 8, cur);
     if (desc == 16) memcpy(jx + data_at + cur + 4, body, 12); else if (desc == 12) memcpy(jx + data_at + cur, body, 12); else memcpy(jx + rlo + 14, body, 12);
@@ -609,11 +629,13 @@ static int do_patch(const char *inp, const char *outp, int probe) {
     p32(img + jq + 28, jsz + grow);
     { u32 s1 = cks(img, image_size); p32(img + image_size - 4, g32(img + image_size - 4) - s1); need(cks(img, image_size) == 0, "image checksum after the change"); }
     /* repack: unchanged blocks keep their packed bytes */
-    u8 *out = malloc(dl + 0x80000); u8 *tmp = malloc(BLKSZ + BLKSZ / 4 + 1024), *chk = malloc(BLKSZ + 16); need(out && tmp && chk, "not enough memory");
-    u32 ocap = dl + 0x80000, on = 0x104, changed = 0; memcpy(out, d, 0x100); memset(out + 0x100, 0, 4);
+    u32 ocap = dl + (sh ? dl / 4 + 0x200000 : 0x80000); u8 *out = malloc(ocap); u8 *tmp = malloc(BLKSZ + BLKSZ / 4 + 1024), *chk = malloc(BLKSZ + 16); need(out && tmp && chk, "not enough memory");
+    u32 on = 0x104, changed = 0; memcpy(out, d, 0x100); memset(out + 0x100, 0, 4); p32(out + 0x2c, isz);
     for (u32 b = 0; b < nblk; b++) {
         u32 bo = b * BLKSZ, bl = isz - bo < BLKSZ ? isz - bo : BLKSZ; const u8 *src; u32 sl;
-        if (crc32z(img + bo, bl) == bsum[b]) { src = d + boff[b]; sl = blen[b]; }
+        u32 bc = crc32z(img + bo, bl), ks = sh / BLKSZ;
+        if (b < nb && bc == bsum[b]) { src = d + boff[b]; sl = blen[b]; }
+        else if (ks && b >= ks && b - ks < nb && bc == bsum[b - ks]) { src = d + boff[b - ks]; sl = blen[b - ks]; }
         else {
             sl = lzo_pack(img + bo, bl, tmp); src = tmp; changed++;
             need(sl < 65536, "a changed block does not pack small enough");
@@ -877,6 +899,7 @@ int main(int argc, char **argv) {
     if (argc == 5 && strcmp(argv[1], "apply") == 0) return do_apply(argv[2], argv[3], argv[4]);
     if (argc == 4 && strcmp(argv[1], "check") == 0) return do_apply(argv[2], argv[3], 0);
     if (argc == 4 && strcmp(argv[1], "patch") == 0) return do_patch(argv[2], argv[3], 0);
+    if (argc == 4 && strcmp(argv[1], "patchmove") == 0) { force_move = 1; return do_patch(argv[2], argv[3], 0); }
     if (argc == 3 && strcmp(argv[1], "probe") == 0) return do_patch(argv[2], 0, 1);
     if (argc == 4 && strcmp(argv[1], "startup") == 0) return do_startup(argv[2], argv[3], 0);
     if (argc == 3 && strcmp(argv[1], "startupprobe") == 0) return do_startup(argv[2], 0, 1);
