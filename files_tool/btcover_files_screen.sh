@@ -34,6 +34,8 @@ say() {   # full line to the record; on the screen folded to 56 columns (the Too
 	set +f
 	echo "$_l"
 }
+# later: words about the restart. Inside the one tool (BTCOVER_ONE) they go to the record only; it says them at its end.
+later() { if [ -n "$BTCOVER_ONE" ]; then echo "$*" >> $R; else say "$*"; fi; }
 end() { sync; exit 0; }
 date > $R
 say "screen step: cover picture on the Bluetooth music screen, patched on the unit"
@@ -62,7 +64,7 @@ if [ $HAVE = yes ]; then
 			say "The unit is running the FACTORY image (it fell back after 3 starts). Not confirmed."
 			say "Run the undo entry (btcover_files_screen_undo.sh), or this entry after the undo to try again."
 		fi ;;
-	0)	say "Not restarted yet. Restart (hold the power knob about 10 s), check the unit, then run this again to confirm." ;;
+	0)	later "Not restarted yet. Restart (hold the power knob about 10 s), check the unit, then run this again to confirm." ;;
 	*)	say "A patched image is on the unit but it is not in use (no counter file). Run the undo entry first." ;;
 	esac
 	end
@@ -139,10 +141,10 @@ $TOOL probe $CAR > /dev/null 2>&1; Q=$?
 . $RO
 if [ "$T" = 0 -a $Q = 3 ]; then
 	say "Installed. The factory screen file was not changed."
-	say "Restart (hold the power knob about 10 s)."
-	say "IMPORTANT: when the unit is up and works, RUN THIS TOOLS ENTRY ONE MORE TIME. Only that makes it permanent."
-	say "Without it the unit goes back to the factory screen at the 4th start."
-	say "If it does not start well: restart it up to 3 times, the next start uses the factory screen again."
+	later "Restart (hold the power knob about 10 s)."
+	later "IMPORTANT: when the unit is up and works, RUN THIS TOOLS ENTRY ONE MORE TIME. Only that makes it permanent."
+	later "Without it the unit goes back to the factory screen at the 4th start."
+	later "If it does not start well: restart it up to 3 times, the next start uses the factory screen again."
 else
 	say "ERROR after install (counter '$T', check $Q). Run the undo entry (btcover_files_screen_undo.sh) before restarting."
 fi

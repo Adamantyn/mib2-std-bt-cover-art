@@ -173,7 +173,8 @@ if [ "$MODE" = undo ]; then
 	say "Step 1 of 3: screen (own record screen_undoN.txt)"
 	rm -f $T
 	ksh $CARD/btcover_files_screen_undo.sh
-	say "Undo finished. Restart the unit (hold the power knob about 10 s)."
+	if [ -n "$BTCOVER_ONE" ]; then say "Files part: undo finished."
+	else say "Undo finished. Restart the unit (hold the power knob about 10 s)."; fi
 	sync; exit 0
 fi
 
@@ -199,7 +200,10 @@ say "Result: screen OK, receiver $r2, full square $r3   (0 = OK, 1 = not done)"
 verify
 TV=
 [ -f $X/tsd/var/carifs.try ] && read TV < $X/tsd/var/carifs.try
-if [ "$TV" = ok ] && [ $VR = 0 ]; then
+# BTCOVER_ONE = called by the one tool (toolbox_btcover.sh): it reads the STATE line and gives the closing words itself.
+if [ -n "$BTCOVER_ONE" ]; then
+	if [ "$TV" = ok ] && [ $VR = 0 ]; then echo "STATE files permanent" >> $R; elif [ $VR = 0 ]; then echo "STATE files installed" >> $R; else echo "STATE files wrong" >> $R; fi
+elif [ "$TV" = ok ] && [ $VR = 0 ]; then
 	say "FINISHED. Everything is installed and permanent. Nothing more to do."
 elif [ $VR = 0 ]; then
 	say "NEXT: restart (hold the power knob about 10 s), check the unit, then run this entry ONE more time. That makes the screen part permanent."

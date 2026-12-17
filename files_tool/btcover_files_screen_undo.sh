@@ -29,6 +29,8 @@ say() {   # full line to the record; on the screen folded to 56 columns (the Too
 	set +f
 	echo "$_l"
 }
+# later: words about the restart. Inside the one tool (BTCOVER_ONE) they go to the record only; it says them at its end.
+later() { if [ -n "$BTCOVER_ONE" ]; then echo "$*" >> $R; else say "$*"; fi; }
 end() { sync; exit 0; }
 date > $R
 say "screen step undo"
@@ -61,7 +63,7 @@ else
 			if $TOOL same $ST $ST.before_btcover > /dev/null 2>&1 && [ "$M1" = "$M0" -a -x $ST ]; then rm -f $ST.before_btcover; say "Start script: the old one is back (content and mode $M1 checked)."; else say "Start script left as it is, mode $M1 (the fall back block does nothing without the patched image)."; fi
 		fi
 	fi
-	say "Restart."
+	later "Restart."
 fi
 ls -l $ST >> $R 2>&1
 sync

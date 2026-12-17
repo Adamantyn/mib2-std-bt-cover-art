@@ -10,6 +10,7 @@ the other patches three files on the unit and adds a fall back block to the unit
 
 ## Overview
 
+- **One entry for both (new, desk rehearsal only, never run on a unit):** `toolbox_btcover.sh` runs the files tool, then the module tool, and asks for ONE restart. Put the contents of `files_tool/` and `module_tool/` and `toolbox_btcover.sh` at the card's root. Second run after the restart makes the screen part permanent and leaves the module alone. `MODULE=no` leaves the module out, `MODE=undo` puts everything back. The module part starts only when every file of the files part checked good.
 - **Two tools:** `module_tool/` changes the program inside the Bluetooth module, `files_tool/` changes the screen, the receiver and the skin on the unit. Both are needed for a cover to show.
 - **Order:** module first, files second.
 - **No factory files:** nothing from the unit's software is in this repository. The tools change the files your own unit already has, from small patch files that hold only this project's bytes and check values.

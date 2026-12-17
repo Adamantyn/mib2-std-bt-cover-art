@@ -9,4 +9,5 @@
 # nothing changed. Already installed: nothing written. Cut off: run this again, it goes on from the undo file.
 # Wait at least 1 minute after the unit has started before running this.
 D=${0%/*}; [ -n "$i" ] && D=$i
-exec ksh $D/btcover_module_run.sh cover
+ksh $D/btcover_module_run.sh cover
+exit 0
