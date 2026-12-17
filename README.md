@@ -130,7 +130,7 @@ module_tool/btcover_module/           (the whole folder)
 module_tool/btcover_module_run.sh
 ```
 
-1. **Info.** Copy `toolbox_btcover_module_info.sh` to the root as `toolbox.sh`. Wait a minute after the unit has started, press `Run toolbox.sh`. It writes nothing. Expected: hardware 1A1A firmware C300, or hardware 101A firmware D408, and "stock". Anything else: stop here, this module is not supported.
+1. **Info.** Copy `toolbox_btcover_module_info.sh` to the root as `toolbox.sh`. Wait a minute after the unit has started, press `Run toolbox.sh`. It writes nothing. Expected: hardware 1A1A firmware C300, or hardware 101A firmware D408, and "stock". Anything else: stop here, this module is not supported. Either way, switch the unit off and on after the info run.
 2. **Install.** Replace `toolbox.sh` with a copy of `toolbox_btcover_module_install.sh`. Press `Run toolbox.sh`. The tool reads the program, checks it, saves it on the card (`btcover_module/undo_program_*.bin`), writes, lets the module checksum it and reads it all back. 10 to 14 minutes. Do not switch off, do not pull the card. If it is cut off: leave the unit on and press `Run toolbox.sh` again.
 3. **Restart.** Hold the power knob about 10 s. Bluetooth works as before. No cover yet.
 
