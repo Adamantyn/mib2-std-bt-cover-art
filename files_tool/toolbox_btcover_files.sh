@@ -77,6 +77,10 @@ install() {
 	pn=${PF##*/}; say "  $4: patch file $pn"
 	cp $1 $3; sync
 	if ! same $1 $3; then say "  $4: ERROR, the old file could not be saved on the card. Not changed."; rm -f $3; return 1; fi
+	# the old file also stays on the unit beside the new one: the start script puts it back at the 4th start
+	rm -f $1.before_btcover
+	cp -p $1 $1.before_btcover; sync
+	if ! same $1 $1.before_btcover; then say "  $4: ERROR, the old file could not be kept on the unit (no room?). Not changed."; rm -f $1.before_btcover; sync; return 1; fi
 	cp -p $1 $1.new
 	$T apply $1 $PF $1.new >> $R 2>&1; a=$?
 	$T check $1.new $PF > /dev/null 2>&1; c=$?
@@ -106,8 +110,6 @@ undo() {
 receiver() {   # $1 = install | undo
 	if [ ! -f $A ]; then say "  receiver: adapter program not found. Not changed."; return 1; fi
 	if [ $1 = install ]; then
-		fits $A adapter
-		[ $ST = 0 ] && [ ! -f $A.before_btcover ] && cp -p $A $A.before_btcover
 		install $A adapter $D/undo/adapter.old receiver; r=$?
 		if [ $r = 0 ] && [ ! -x $A ]; then say "  receiver: ERROR, the program lost its run permission; putting the old file back."; undo $A adapter $D/undo/adapter.old receiver; return 1; fi
 		return $r
@@ -139,7 +141,8 @@ verify() {
 	if [ $c = 3 ]; then say "  patched screen copy: is the patched image"; else say "  patched screen copy: NOT as expected (code $c)"; VR=1; fi
 	$T startupprobe $STS > /dev/null 2>&1; c=$?
 	M=`ls -l $STS | while read m rest; do echo $m; done`
-	if [ $c = 3 -a -x $STS ] && ksh -n $STS > /dev/null 2>&1; then say "  start script: has the fall back block, runs through the syntax check, mode $M"; else say "  start script: NOT as expected (code $c, mode $M)"; VR=1; fi
+	SB=$c
+	if [ $c = 3 -o $c = 5 ] && [ -x $STS ] && ksh -n $STS > /dev/null 2>&1; then say "  start script: has the fall back block, runs through the syntax check, mode $M"; else say "  start script: NOT as expected (code $c, mode $M)"; VR=1; fi
 	if [ "$M" != "-rwxrwxrwx" ]; then say "  start script: mode is $M, expected -rwxrwxrwx"; VR=1; fi
 	TV=
 	[ -f $X/tsd/var/carifs.try ] && read TV < $X/tsd/var/carifs.try
@@ -163,8 +166,50 @@ verify() {
 	else say "Check result: SOMETHING IS NOT AS EXPECTED. Do not restart. Run the undo (MODE=undo) first."; fi
 }
 
+# backlist : the receiver and the view files under the restart counter.  While the install is on trial (counter 0, 1
+# or 2) the list /tsd/var/btcover.back names every patched file whose old file is kept beside it; the start script
+# renames those back at the 4th start without a confirm.  Once confirmed (counter ok) the list goes away and the
+# kept view files with it (they stay on the card); the kept receiver stays for the undo.
+LIST=$X/tsd/var/btcover.back
+backlist() {
+	case "$TV" in
+	0|1|2)
+		if [ "$SB" != 3 ]; then
+			rm -f $LIST
+			say "  restart fall back: this unit's start script has the older block (screen only). Receiver and view file are NOT under the restart counter."
+			return
+		fi
+		rm -f $LIST.new
+		for f in $A $X/tsd/hmi/Resources/skin*/viewhandler.zip; do
+			[ -f $f ] && [ -s $f.before_btcover ] || continue
+			k=view; [ $f = $A ] && k=adapter
+			fits $f $k
+			[ $ST = 3 ] && echo "${f#$X}" >> $LIST.new
+		done
+		if [ -s $LIST.new ]; then
+			mv -f $LIST.new $LIST; sync
+			n=0; while read l; do n=$((n+1)); done < $LIST
+			say "  restart fall back: screen, and $n more file(s) (receiver, view) go back by themselves at the 4th start without a confirm."
+		else
+			rm -f $LIST $LIST.new
+		fi ;;
+	ok)
+		rm -f $LIST
+		k=0
+		for f in $X/tsd/hmi/Resources/skin*/viewhandler.zip.before_btcover; do [ -f $f ] && k=1; done
+		if [ $k = 1 ]; then
+			. $RW
+			for f in $X/tsd/hmi/Resources/skin*/viewhandler.zip.before_btcover; do [ -f $f ] && rm -f $f; done
+			sync
+			. $RO
+		fi
+		say "  restart fall back: confirmed, nothing goes back by itself any more." ;;
+	esac
+}
+
 if [ "$MODE" = undo ]; then
 	say "btcover_files UNDO: 3 parts back, in reverse order"
+	rm -f $LIST
 	. $RW
 	say "Step 3 of 3: full square"; square undo
 	say "Step 2 of 3: receiver"; receiver undo
@@ -186,6 +231,14 @@ if [ $? != 3 ]; then
 	say "Step 1 did not end with a patched screen image. Steps 2 and 3 not started."
 	rm -f $T; sync; exit 0
 fi
+TV=
+[ -f $X/tsd/var/carifs.try ] && read TV < $X/tsd/var/carifs.try
+if [ "$TV" = 3 ]; then
+	say "The unit FELL BACK: it did not get a confirm in 3 starts and now runs its old files again."
+	say "Steps 2 and 3 not started. Nothing changed by this run."
+	say "To clean up: run the undo (MODE=undo). After that this entry can be tried again."
+	rm -f $T; sync; exit 0
+fi
 say "  screen: patched image is on the unit."
 . $RW
 say "Step 2 of 3: receiver"; receiver install; r2=$?
@@ -198,6 +251,7 @@ sync
 . $RO
 say "Result: screen OK, receiver $r2, full square $r3   (0 = OK, 1 = not done)"
 verify
+backlist
 TV=
 [ -f $X/tsd/var/carifs.try ] && read TV < $X/tsd/var/carifs.try
 # BTCOVER_ONE = called by the one tool (toolbox_btcover.sh): it reads the STATE line and gives the closing words itself.
@@ -206,7 +260,7 @@ if [ -n "$BTCOVER_ONE" ]; then
 elif [ "$TV" = ok ] && [ $VR = 0 ]; then
 	say "FINISHED. Everything is installed and permanent. Nothing more to do."
 elif [ $VR = 0 ]; then
-	say "NEXT: restart (hold the power knob about 10 s), check the unit, then run this entry ONE more time. That makes the screen part permanent."
+	say "NEXT: restart (hold the power knob about 10 s), check the unit, then run this entry ONE more time. That makes it permanent. Without it the screen, the receiver and the view file go back by themselves at the 4th start."
 fi
 rm -f $T; sync
 exit 0

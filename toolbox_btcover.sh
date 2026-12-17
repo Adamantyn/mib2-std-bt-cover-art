@@ -91,10 +91,11 @@ if [ $FS = permanent ]; then
 else
 	echo "NEXT: restart (hold the power knob about 10 s),"
 	echo "check the unit, then run this entry ONE more"
-	echo "time. That makes the screen part permanent."
-	echo "Without it the unit goes back to the factory"
-	echo "screen at the 4th start. If it does not start"
-	echo "well: restart it up to 3 times, the next start"
-	echo "uses the factory screen again."
+	echo "time. That makes the files part permanent."
+	echo "Without it the screen, the receiver and the"
+	echo "view file go back by themselves at the 4th"
+	echo "start. If it does not start well: restart it"
+	echo "up to 3 times, the next start uses the old"
+	echo "files again."
 fi
 exit 0

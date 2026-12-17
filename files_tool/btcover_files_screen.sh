@@ -52,7 +52,7 @@ T=
 HAVE=no
 if [ -f $CAR ]; then $TOOL probe $CAR > /dev/null 2>&1; [ $? = 3 ] && HAVE=yes; fi
 $TOOL startupprobe $ST >> $R 2>&1; S=$?
-say "Patched image on the unit: $HAVE. Start counter: ${T:-none}. Start script check: $S (3 = has the fall back, 0 = can be added)"
+say "Patched image on the unit: $HAVE. Start counter: ${T:-none}. Start script check: $S (3 = has the fall back, 5 = has the older one, 0 = can be added)"
 if [ $HAVE = yes ]; then
 	case "$T" in
 	ok)	say "Already installed and confirmed. Nothing to do." ;;
@@ -69,7 +69,7 @@ if [ $HAVE = yes ]; then
 	esac
 	end
 fi
-if [ $S != 0 -a $S != 3 ]; then say "ERROR: the start script of this unit has a shape the tool does not know. Nothing changed."; end; fi
+if [ $S != 0 -a $S != 3 -a $S != 5 ]; then say "ERROR: the start script of this unit has a shape the tool does not know. Nothing changed."; end; fi
 # which file to patch: a confirmed car image (other changes of the owner) or the factory file
 SRC=$HMI
 if [ -f $CAR ]; then
@@ -90,7 +90,7 @@ fi
 $TOOL probe $CAR.new > /dev/null 2>&1
 if [ $? != 3 ]; then rm -f $CAR.new; sync; . $RO; say "ERROR: the new image does not read back as patched. Nothing changed."; end; fi
 chmod 755 $CAR.new
-if [ $S = 0 ]; then
+if [ $S = 0 -o $S = 5 ]; then
 	# Start script. A start script that loses its mode stops the unit from booting even when its content is right.
 	# So: the new file starts as "cp -p" of the old one (same mode and owner), only its content is written, and
 	# content, mode line, exec bit and shell syntax are all checked before and after the rename.

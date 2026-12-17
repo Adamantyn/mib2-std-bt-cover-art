@@ -670,6 +670,22 @@ static const char BLOCK[] =
 "   1) HMIIFS=/tsd/hmi/tsd.mibstd2.hmi.car.ifs ; echo 2 > /tsd/var/carifs.try ;;\n"
 "   2) HMIIFS=/tsd/hmi/tsd.mibstd2.hmi.car.ifs ; echo 3 > /tsd/var/carifs.try ;;\n"
 "esac\n";
+/* Second part of the block (added 2026-12-17): the receiver program and the view files are under the same counter.
+ * The files tool lists them in /tsd/var/btcover.back while the install is on trial and keeps each old file beside
+ * the new one (.before_btcover).  At the 4th start without a confirm the old files are renamed back, with the same
+ * remount lines the factory start script uses at its top.  The list is removed, so this runs once. */
+static const char EXTRA[] =
+"# btcover: 4th start without confirm = the saved receiver and view files come back too\n"
+"if [ \"$CARTRY\" = 3 -a -f /tsd/var/btcover.back ] ; then\n"
+"   mount -t qnx6 -o remount,rw /dev/hd0t177 /\n"
+"   while read BTCF ; do\n"
+"      if [ -s \"${BTCF}.before_btcover\" ] ; then\n"
+"         mv -f \"${BTCF}.before_btcover\" \"${BTCF}\"\n"
+"      fi\n"
+"   done < /tsd/var/btcover.back\n"
+"   rm -f /tsd/var/btcover.back\n"
+"   mount -t qnx6 -o remount,ro /dev/hd0t177 /\n"
+"fi\n";
 static int do_startup(const char *inp, const char *outp, int probe) {
     u32 n; u8 *s = slurp(inp, &n);
     static const char KEY[] = "mount_ifs -d -T -f /tsd/hmi/tsd.mibstd2.hmi.ifs -m /\" &";
@@ -677,7 +693,21 @@ static int do_startup(const char *inp, const char *outp, int probe) {
     need(n > 200 && n < 60000, "start script size");
     if (findb(s, n, (const u8 *)"HMIIFS", 6, 0)) {
         need(findb(s, n, (const u8 *)"/tsd/var/carifs.try", 19, 0) && findb(s, n, (const u8 *)"-f ${HMIIFS} -m /", 17, 0), "start script has an unknown HMIIFS part");
-        say("start script already has the fall back\n"); return 3;
+        if (findb(s, n, (const u8 *)"/tsd/var/btcover.back", 21, 0)) {
+            need(findb(s, n, (const u8 *)EXTRA, sizeof EXTRA - 1, 0) != 0, "start script has an unknown files fall back part");
+            say("start script already has the fall back (screen and files)\n"); return 3;
+        }
+        /* older block (screen only): its lines from "HMIIFS=" to "esac" must be there exactly, once */
+        const char *body = BLOCK; while (*body != '\n') body++; body++; u32 bn = (u32)(sizeof BLOCK - 1 - (body - BLOCK));
+        const u8 *b = findb(s, n, (const u8 *)body, bn, 0);
+        need(b && !findb(s, n, (const u8 *)body, bn, (u32)(b - s) + 1), "start script has an unknown HMIIFS part");
+        if (probe) { say("start script has the older fall back (screen only), the files part can be added\n"); return 5; }
+        u32 at = (u32)(b - s) + bn, el = sizeof EXTRA - 1; u8 *o = malloc(n + el + 64); need(o, "not enough memory");
+        memcpy(o, s, at); memcpy(o + at, EXTRA, el); memcpy(o + at + el, s + at, n - at);
+        if (spit(outp, o, n + el, 0777) != 0) stop("cannot write %s", outp);
+        if (!reads_back(outp, o, n + el)) { unlink(outp); stop("the written file does not read back the same"); }
+        say("start script %u -> %u bytes (files part added); read back OK\nOK\n", n, n + el);
+        return 0;
     }
     const u8 *k = findb(s, n, (const u8 *)KEY, sizeof KEY - 1, 0);
     need(k && !findb(s, n, (const u8 *)KEY, sizeof KEY - 1, (u32)(k - s) + 1), "the screen image mount line was not found exactly once");
@@ -687,8 +717,8 @@ static int do_startup(const char *inp, const char *outp, int probe) {
     need(first && (u32)(first - s) > ls && first > k - 1 && n - ls > 6 && memcmp(s + ls, "on -p ", 6) == 0 && findb(s + ls, (u32)(k - s) - ls, (const u8 *)"/j9/j9.ifs", 10, 0), "the mount line has another shape");
     need(k[sizeof KEY - 1] == '\n' && s[0] == '#', "the mount line has another shape");
     if (probe) { say("start script: mount line found, fall back can be added\n"); return 0; }
-    u32 fo = (u32)(first - s), bl = sizeof BLOCK - 1, on = 0; u8 *o = malloc(n + bl + 64); need(o, "not enough memory");
-    memcpy(o, s, ls); on = ls; memcpy(o + on, BLOCK, bl); on += bl;
+    u32 fo = (u32)(first - s), bl = sizeof BLOCK - 1, on = 0; u8 *o = malloc(n + bl + sizeof EXTRA + 64); need(o, "not enough memory");
+    memcpy(o, s, ls); on = ls; memcpy(o + on, BLOCK, bl); on += bl; memcpy(o + on, EXTRA, sizeof EXTRA - 1); on += sizeof EXTRA - 1;
     memcpy(o + on, s + ls, fo - ls); on += fo - ls; memcpy(o + on, "${HMIIFS}", 9); on += 9;
     memcpy(o + on, s + fo + sizeof FILEN - 1, n - fo - (sizeof FILEN - 1)); on += n - fo - (sizeof FILEN - 1);
     if (spit(outp, o, on, 0777) != 0) stop("cannot write %s", outp);
