@@ -34,7 +34,18 @@ chmod 755 $T
 n=1
 while [ -f $D/files$n.txt ]; do n=$((n+1)); done
 R=$D/files$n.txt
-say() { echo "$*"; echo "$*" >> $R; }
+say() {   # full line to the record; on the screen folded to 56 columns (the Tools screen cuts long lines)
+	echo "$*" >> $R
+	_l=""; _p=""; case "$*" in " "*) _p="  " ;; esac
+	set -f
+	for _w in $*; do
+		if [ -z "$_l" ]; then _l="$_p$_w"
+		elif [ $((${#_l} + ${#_w})) -lt 56 ]; then _l="$_l $_w"
+		else echo "$_l"; _l="$_p  $_w"; fi
+	done
+	set +f
+	echo "$_l"
+}
 same() { $T same $1 $2 > /dev/null 2>&1; }
 date > $R
 if ! same $T $T; then say "ERROR: the tool does not run on this unit. Nothing changed."; rm -f $T; sync; exit 0; fi
@@ -186,7 +197,12 @@ sync
 . $RO
 say "Result: screen OK, receiver $r2, full square $r3   (0 = OK, 1 = not done)"
 verify
-say "If something was installed in this run: restart (hold the power knob about 10 s), check the unit,"
-say "then RUN THIS ONE MORE TIME to make the screen part permanent."
+TV=
+[ -f $X/tsd/var/carifs.try ] && read TV < $X/tsd/var/carifs.try
+if [ "$TV" = ok ] && [ $VR = 0 ]; then
+	say "FINISHED. Everything is installed and permanent. Nothing more to do."
+elif [ $VR = 0 ]; then
+	say "NEXT: restart (hold the power knob about 10 s), check the unit, then run this entry ONE more time. That makes the screen part permanent."
+fi
 rm -f $T; sync
 exit 0

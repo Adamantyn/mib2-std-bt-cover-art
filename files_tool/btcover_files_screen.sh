@@ -22,7 +22,18 @@ TOOL=$X/tmp/hmipatch
 n=1
 while [ -f $D/screen$n.txt ]; do n=$((n+1)); done
 R=$D/screen$n.txt
-say() { echo "$*"; echo "$*" >> $R; }
+say() {   # full line to the record; on the screen folded to 56 columns (the Tools screen cuts long lines)
+	echo "$*" >> $R
+	_l=""; _p=""; case "$*" in " "*) _p="  " ;; esac
+	set -f
+	for _w in $*; do
+		if [ -z "$_l" ]; then _l="$_p$_w"
+		elif [ $((${#_l} + ${#_w})) -lt 56 ]; then _l="$_l $_w"
+		else echo "$_l"; _l="$_p  $_w"; fi
+	done
+	set +f
+	echo "$_l"
+}
 end() { sync; exit 0; }
 date > $R
 say "screen step: cover picture on the Bluetooth music screen, patched on the unit"
