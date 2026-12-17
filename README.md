@@ -88,14 +88,18 @@ Other versions: the screen step may still fit; receiver and full square are skip
 
 ## Supported Bluetooth modules
 
-| Module | Hardware type | Firmware | Date | State |
-|---|---|---|---|---|
-| Alps UGZZF-1 01A | 0x101A | D408 | 2015-05-15 | **Unit** |
-| Alps UGZZF-1 A1A | 0x1A1A | C300 | 2017-03-28 | **Unit** |
-| Alps UGZZF-1 A1A | 0x1A1A | C194 | 2016-04-25 | **None** |
-| Alps UGZZF-1 01A | 0x101A | D366 | 2014-07-18 | **None** |
-| Alps UGZZF-2 01A | 0x201A | D408 | | not tried |
-| Alps UGZZF-2 A1A | 0x2A1A | C194 / C300 | | not tried |
+| Hardware type (as the module reports it) | Firmware | Date | State |
+|---|---|---|---|
+| 0x101A | D408 | 2015-05-15 | **Unit** |
+| 0x1A1A | C300 | 2017-03-28 | **Unit** |
+| 0x1A1A | C194 | 2016-04-25 | **None** |
+| 0x101A | D366 | 2014-07-18 | **None** |
+| 0x201A, 0x2A1A | D408, C194 / C300 | | not tried |
+
+The tool goes by what the module reports (hardware type and firmware), not by the printed label. Label names seen for
+these modules: Alps UGZZF-1 01A, UGZZF-2 01A, UGZZF-1 A1A, UGZZF-2 A1A, UGZZF-2 A2C. Which label belongs to which
+reported type is not confirmed here; the 0x1A1A / C300 module that was patched is believed to be labelled UGZZF-2 A2C.
+Run the info script: it shows the type and firmware of your module and writes nothing.
 
 Picking C300 or D408 automatically in one run: **Desk**. Each was written to a unit with a single patch file.
 
@@ -109,7 +113,7 @@ Firmware files in the update packages (`bluetooth/btfirmware`): `20150522_UGZZF_
 | 0478 (US PQ), 0480 (EU ZR), 0516 (EU SE ZR), 0604 (EU PQ) | D408 | C300 |
 
 The module tool writes only when the whole program in the module is exactly stock D408 or stock C300.
-The UGZZF-2 variants were not available: whether they carry the same program is not known.
+Types 0x201A and 0x2A1A were not available: whether they carry the same program is not known.
 
 ## Install
 
