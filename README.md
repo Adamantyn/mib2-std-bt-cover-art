@@ -22,7 +22,7 @@ the other patches three files on the unit. Every result below carries a status t
 - **MIB2 Standard / MST2** – the TechniSat-built head unit (Composition Media, Discover Media), not the Harman MIB2 High.
 - **PQ / ZR** – vehicle platform variants of the unit software.
 - **nav / no nav** – unit with navigation (package folder `cpu`) or without it (package folder `cpuplus`). Their files differ.
-- **UGZZF** – the Alps Bluetooth / Wi-Fi module on the unit's main board.
+- **UGZZF** – the Alps Bluetooth module on the unit's main board. Whether a given module also has Wi-Fi does not matter for the cover.
 - **Toolbox** – the MIB STD2 Toolbox. Its entry `Tools -> Run toolbox.sh` runs the file `toolbox.sh` from the root of the card.
 - **Receiver** – this project's code added to the unit's wireless adapter program; it takes the picture from the module.
 - **Skin / view file** – `viewhandler.zip`, the screen layouts of a skin.
@@ -88,14 +88,14 @@ Other versions: the screen step may still fit; receiver and full square are skip
 
 ## Supported Bluetooth modules
 
-| Module | Hardware type | Firmware | Date | Functions | State |
-|---|---|---|---|---|---|
-| Alps UGZZF-1 01A | 0x101A | D408 | 2015-05-15 | Bluetooth + Wi-Fi | **Unit** |
-| Alps UGZZF-1 A1A | 0x1A1A | C300 | 2017-03-28 | Bluetooth + Wi-Fi | **Unit** |
-| Alps UGZZF-1 A1A | 0x1A1A | C194 | 2016-04-25 | Bluetooth + Wi-Fi | **None** |
-| Alps UGZZF-1 01A | 0x101A | D366 | 2014-07-18 | Bluetooth + Wi-Fi | **None** |
-| Alps UGZZF-2 01A | 0x201A | D408 | | Bluetooth only | not tried |
-| Alps UGZZF-2 A1A | 0x2A1A | C194 / C300 | | Bluetooth only | not tried |
+| Module | Hardware type | Firmware | Date | State |
+|---|---|---|---|---|
+| Alps UGZZF-1 01A | 0x101A | D408 | 2015-05-15 | **Unit** |
+| Alps UGZZF-1 A1A | 0x1A1A | C300 | 2017-03-28 | **Unit** |
+| Alps UGZZF-1 A1A | 0x1A1A | C194 | 2016-04-25 | **None** |
+| Alps UGZZF-1 01A | 0x101A | D366 | 2014-07-18 | **None** |
+| Alps UGZZF-2 01A | 0x201A | D408 | | not tried |
+| Alps UGZZF-2 A1A | 0x2A1A | C194 / C300 | | not tried |
 
 Picking C300 or D408 automatically in one run: **Desk**. Each was written to a unit with a single patch file.
 
@@ -199,7 +199,3 @@ All names are used only to say what the tools are for.
 ## License
 
 MIT, see [LICENSE](LICENSE). It covers this project's own code and patch files; no factory software is included.
-
-## Acknowledgments
-
-- MIB STD2 Toolbox (YOX, Olli & lprot): runs the scripts on the unit through `Run toolbox.sh`.
