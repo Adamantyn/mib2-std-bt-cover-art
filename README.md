@@ -10,7 +10,7 @@ the other patches three files on the unit and adds a fall back block to the unit
 
 ## Overview
 
-- **One entry for both (new, desk rehearsal only, never run on a unit):** `toolbox_btcover.sh` runs the files tool, then the module tool, and asks for ONE restart. Put the contents of `files_tool/` and `module_tool/` and `toolbox_btcover.sh` at the card's root. Second run after the restart makes the screen part permanent and leaves the module alone. `MODULE=no` leaves the module out, `MODE=undo` puts everything back. The module part starts only when every file of the files part checked good.
+- **One entry for both (Unit: ran on a US PQ 0478 nav unit with a D408 module and on a 0605 unit with a C300 module):** `toolbox_btcover.sh` runs the files tool, then the module tool, and asks for ONE restart. Put the contents of `files_tool/` and `module_tool/` and `toolbox_btcover.sh` at the card's root. Second run after the restart makes the screen part permanent and leaves the module alone. `MODULE=no` leaves the module out, `MODE=undo` puts everything back. The module part starts only when every file of the files part checked good.
 - **Two tools:** `module_tool/` changes the program inside the Bluetooth module, `files_tool/` changes the screen, the receiver and the skin on the unit. Both are needed for a cover to show.
 - **Order:** module first, files second.
 - **No factory files:** nothing from the unit's software is in this repository. The tools change the files your own unit already has, from small patch files that hold only this project's bytes and check values.
@@ -54,7 +54,7 @@ phone  --AVRCP cover art-->  Bluetooth module (patched program)
 
 Three things that trip people up:
 
-1. **Run the files tool twice.** The second run, after a good restart, makes the screen part permanent. Without it the unit returns to the factory screen at the 4th start.
+1. **Run the files tool twice.** The second run, after a good restart, makes the files part permanent. Without it the unit returns to the factory screen at the 4th start, and the saved receiver and view files come back with it (this second part: **Desk**, emulator pass on a factory 0605 only; before it only the screen went back).
 2. **The restart counter covers the screen file only.** Not the receiver, the skin, the start script or the module.
 3. **The module write takes 10 to 14 minutes.** Power and card stay in until it says FINISHED.
 
@@ -73,7 +73,7 @@ Tags apply per part, so a version with one **Unit** row can still have an untest
 
 | Unit software | Screen | Receiver | Full square |
 |---|---|---|---|
-| US PQ 0478 (3G0919360JP), nav | **Unit** | **Unit** | **Built** (skin1); the file is byte for byte one that ran on this unit |
+| US PQ 0478 (3G0919360JP), nav | **Unit** | **Unit** | **Unit** (skin1), made by the tool on the unit |
 | US PQ 0605, no nav | **Unit** | **Built** | **Built** (skin1); the file is byte for byte one that ran on this unit |
 | EU PQ 0478 (3G0919360JL), nav | **Built** | **Built** | **Built** (skin1, skin4) |
 | EU PQ 0480 (3G0919360QT), nav | **Built** | **Built** | **Built** (skin1, skin4) |
