@@ -4,7 +4,8 @@
 #   part 2  module   cover support in the Bluetooth module's program (btcover_module_run.sh, 10 to 14 minutes)
 # Run 1: installs both parts, then ONE restart. Run 2 (same entry, after the restart): makes the screen part
 # permanent. The module is not touched in run 2 when its last record on this card ended well.
-# Part 2 is started only when part 1 ended with every file as expected.
+# A step that fails stops the run: part 2 is started only when every step of part 1 was done (screen, receiver,
+# full square unless SQUARE=no) and the end check found every file as expected.
 #   MODULE=no    leaves the module part out          SQUARE=no  leaves the full square out
 #   MODE=undo    everything back: files first, then the module's saved stock program
 # Card: put the CONTENTS of files_tool/ and module_tool/ and this file at the card's root.
@@ -23,9 +24,9 @@ HAVEMOD=1
 [ "$MODULE" = no ] && HAVEMOD=
 fstate() {   # the STATE word of the newest files record
 	n=0; while [ -f $F/files$((n+1)).txt ]; do n=$((n+1)); done
-	FS=none
+	FS=none; F2=1; F3=1
 	[ $n = 0 ] && return
-	while read a b c; do [ "$a" = STATE ] && [ "$b" = files ] && FS=$c; done < $F/files$n.txt
+	while read a b c d e; do [ "$a" = STATE ] && [ "$b" = files ] && FS=$c && F2=$d && F3=$e; done < $F/files$n.txt
 }
 modgood() {  # 0 when the newest module record on this card is an install that ended well
 	n=0; while [ -f $P/run_$((n+1)).txt ]; do n=$((n+1)); done
@@ -55,12 +56,19 @@ fi
 echo "btcover, part 1 of 2: files"
 ksh $CARD/toolbox_btcover_files.sh
 fstate
-case $FS in
-installed|permanent) ;;
-*)	echo "Part 1 did not end well."
+# Go on only when every step of part 1 was done and the end check found every file as expected.
+STOP=
+case $FS in installed|permanent) ;; *) STOP="the files check did not end well" ;; esac
+[ -z "$STOP" ] && [ "$F2" != 0 ] && STOP="the receiver step was not done"
+[ -z "$STOP" ] && [ "$F3" != 0 ] && [ "$SQUARE" != no ] && STOP="the full square step was not done"
+if [ -n "$STOP" ]; then
+	echo "STOPPED: $STOP."
 	echo "The module part was NOT started."
-	exit 0 ;;
-esac
+	echo "Without all parts there is no cover picture."
+	echo "To go back (files only, the module was not"
+	echo "changed): MODE=undo MODULE=no with this entry."
+	exit 0
+fi
 MR=0
 if [ -z "$HAVEMOD" ]; then
 	echo "Part 2 of 2: module left out. Not changed."

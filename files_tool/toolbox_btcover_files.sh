@@ -202,7 +202,7 @@ TV=
 [ -f $X/tsd/var/carifs.try ] && read TV < $X/tsd/var/carifs.try
 # BTCOVER_ONE = called by the one tool (toolbox_btcover.sh): it reads the STATE line and gives the closing words itself.
 if [ -n "$BTCOVER_ONE" ]; then
-	if [ "$TV" = ok ] && [ $VR = 0 ]; then echo "STATE files permanent" >> $R; elif [ $VR = 0 ]; then echo "STATE files installed" >> $R; else echo "STATE files wrong" >> $R; fi
+	if [ "$TV" = ok ] && [ $VR = 0 ]; then echo "STATE files permanent $r2 $r3" >> $R; elif [ $VR = 0 ]; then echo "STATE files installed $r2 $r3" >> $R; else echo "STATE files wrong $r2 $r3" >> $R; fi
 elif [ "$TV" = ok ] && [ $VR = 0 ]; then
 	say "FINISHED. Everything is installed and permanent. Nothing more to do."
 elif [ $VR = 0 ]; then
