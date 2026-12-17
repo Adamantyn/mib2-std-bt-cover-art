@@ -706,6 +706,10 @@ static int do_startup(const char *inp, const char *outp, int probe) {
  *   "BTCZIPF1"  entries of a zip file: name length(2) name | crc before(4) crc after(4) size(4) | change count(4) |
  *               changes: offset(4) length(4) bytes.  Each named entry is unpacked, checked, changed, checked and put
  *               back unpacked ("stored"); every other entry is copied as it is.
+ *   "BTCZIPF2"  the same layout, but each named entry is put back PACKED (zlib 1.3.1, raw deflate, level 9) in the
+ *               form the entry had: same header, same flags, the sizes in the record behind the data when the entry
+ *               has one.  This is the form of the unit's own file.  (A US PQ 0478 unit did not start with a view
+ *               file whose three changed entries were stored, so the view patch files are of this kind now.)
  * exit codes of apply/check: 0 done (check: this patch fits), 3 the file already is the result, 4 the patch file is not
  * for this file, 2 stopped. */
 /* ---- SHA-256 (own code) ---- */
@@ -822,7 +826,8 @@ static i32 inflate_raw(const u8 *in, u32 il, u8 *out, u32 ol) {
 static const u8 *PT; static u32 PTL;                   /* the patch file */
 static u32 ptake(u32 *o, u32 n) { need(*o + n <= PTL - 32 && *o + n >= *o, "patch file: broken (runs past its end)"); u32 r = *o; *o += n; return r; }
 /* the zip kind: builds the result in memory */
-static u8 *zip_apply(const u8 *z, u32 zl, u32 o, u32 count, u32 want, u32 *outl) {
+long btc_pack(const unsigned char *in, unsigned long n, unsigned char *out, unsigned long cap);   /* zpack.c */
+static u8 *zip_apply(const u8 *z, u32 zl, u32 o, u32 count, u32 want, u32 *outl, int pack) {
     need(zl > 22, "not a zip file");
     u32 e = zl - 22; while (e > 0 && g32(z + e) != 0x06054b50u) e--;
     need(g32(z + e) == 0x06054b50u, "zip: end record not found");
@@ -847,7 +852,7 @@ static u8 *zip_apply(const u8 *z, u32 zl, u32 o, u32 count, u32 want, u32 *outl)
             if (l == nl && memcmp(PT + nm, cd + c + 46, nl) == 0) { hit = nc + 1; break; }
             for (u32 j = 0; j < nc; j++) { ptake(&q, 4); u32 ll = g32(PT + ptake(&q, 4)); ptake(&q, ll); }
         }
-        need(on + (end - lo) + (hit ? ps : 0) <= want, "zip: result would be longer than the patch file says");
+        need(on + (pack && hit ? 0 : end - lo) + (hit && !pack ? ps : 0) <= want, "zip: result would be longer than the patch file says");
         p32(cd + c + 42, on);
         if (!hit) { memcpy(out + on, z + lo, end - lo); on += end - lo; c = nx; continue; }
         u32 meth = g16(cd + c + 10), cs = g32(cd + c + 20), us = g32(cd + c + 24);
@@ -859,6 +864,21 @@ static u8 *zip_apply(const u8 *z, u32 zl, u32 o, u32 count, u32 want, u32 *outl)
         q = pch;
         for (u32 j = 0; j < hit - 1; j++) { u32 a = g32(PT + ptake(&q, 4)), ll = g32(PT + ptake(&q, 4)), b = ptake(&q, ll); need(a <= ps && ll <= ps - a, "patch file: change outside the entry"); memcpy(d + a, PT + b, ll); }
         need(crc32z(d, ps) == pn, "zip: a named entry's check value is wrong after the change");
+        if (pack) {                                       /* packed again, in the entry's own form */
+            need(meth == 8, "zip: a named entry is not packed in the unit's file");
+            u32 tl = end - (lo + hl + cs);                  /* the record behind the data: 16 with mark, 12 without, or none */
+            need(tl == 16 ? g32(z + lo + hl + cs) == 0x08074b50u : tl == 12 || tl == 0, "zip: a named entry does not end as expected");
+            u8 *pk = malloc(ps + ps / 8 + 1024); need(pk, "not enough memory");
+            long pl = btc_pack(d, ps, pk, ps + ps / 8 + 1024); need(pl > 0, "zip: packing failed");
+            need(on + hl + (u32)pl + tl <= want, "zip: result would be longer than the patch file says");
+            memcpy(out + on, z + lo, hl);
+            if (tl == 0) { p32(out + on + 14, pn); p32(out + on + 18, (u32)pl); p32(out + on + 22, ps); }
+            memcpy(out + on + hl, pk, (u32)pl); on += hl + (u32)pl; free(pk); free(d);
+            if (tl == 16) { p32(out + on, 0x08074b50u); on += 4; }
+            if (tl) { p32(out + on, pn); p32(out + on + 4, (u32)pl); p32(out + on + 8, ps); on += 12; }
+            p32(cd + c + 16, pn); p32(cd + c + 20, (u32)pl);
+            done++; c = nx; continue;
+        }
         memcpy(out + on, z + lo, hl);
         p16(out + on + 6, g16(z + lo + 6) & ~8u); p16(out + on + 8, 0); p32(out + on + 14, pn); p32(out + on + 18, ps); p32(out + on + 22, ps);
         memcpy(out + on + hl, d, ps); on += hl + ps; free(d);
@@ -874,7 +894,7 @@ static u8 *zip_apply(const u8 *z, u32 zl, u32 o, u32 count, u32 want, u32 *outl)
 static int do_apply(const char *inp, const char *patchp, const char *outp) {
     u8 dg[32]; u32 il; u8 *in = slurp(inp, &il);
     PT = slurp(patchp, &PTL);
-    int kind = PTL >= 8 && memcmp(PT, "BTCDELT1", 8) == 0 ? 1 : PTL >= 8 && memcmp(PT, "BTCZIPF1", 8) == 0 ? 2 : 0;
+    int kind = PTL >= 8 && memcmp(PT, "BTCDELT1", 8) == 0 ? 1 : PTL >= 8 && memcmp(PT, "BTCZIPF1", 8) == 0 ? 2 : PTL >= 8 && memcmp(PT, "BTCZIPF2", 8) == 0 ? 3 : 0;
     need(kind && PTL >= 8 + 36 + 36 + 4 + 32, "patch file: not one of this tool's patch files");
     sha256(PT, PTL - 32, dg); need(memcmp(dg, PT + PTL - 32, 32) == 0, "patch file: damaged (its own check value is wrong)");
     u32 fl = g32(PT + 8), tl = g32(PT + 44), count = g32(PT + 80), o = 84, on = 0; u8 *out;
@@ -886,7 +906,7 @@ static int do_apply(const char *inp, const char *patchp, const char *outp) {
         out = malloc(tl + 1); need(out, "not enough memory"); memset(out, 0, tl); memcpy(out, in, il < tl ? il : tl); on = tl;
         for (u32 k = 0; k < count; k++) { u32 a = g32(PT + ptake(&o, 4)), l = g32(PT + ptake(&o, 4)), b = ptake(&o, l); need(a <= tl && l <= tl - a, "patch file: chunk outside the result"); memcpy(out + a, PT + b, l); }
         need(o == PTL - 32, "patch file: length does not fit");
-    } else out = zip_apply(in, il, o, count, tl, &on);
+    } else out = zip_apply(in, il, o, count, tl, &on, kind == 3);
     sha256(out, on, dg);
     need(on == tl && memcmp(dg, PT + 48, 32) == 0, "the result is not the expected file (%u bytes, expected %u)", on, tl);
     if (spit(outp, out, on, 0644) != 0) stop("cannot write %s", outp);

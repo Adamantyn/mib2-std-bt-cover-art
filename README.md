@@ -4,7 +4,7 @@
 Bluetooth music screen. The factory software has no such function.
 
 Two tools, both run on the unit from an SD card through the MIB STD2 Toolbox. One patches the Bluetooth module,
-the other patches two files on the unit (a third part, the full square, is switched off) and adds a fall back block to the unit's start script. Every result below carries a status tag; read the tags before you trust a row.
+the other patches three files on the unit and adds a fall back block to the unit's start script. Every result below carries a status tag; read the tags before you trust a row.
 
 **Not affiliated with Volkswagen AG, the Volkswagen Group, TechniSat or Alps. You apply all of this at your own risk.** See [Safety](#safety).
 
@@ -40,7 +40,7 @@ phone  --AVRCP cover art-->  Bluetooth module (patched program)
                              Bluetooth music screen (patched screen file)
                                   |
                                   v
-                             cover fills its square (patched skin; switched off, see below)
+                             cover fills its square (patched skin)
 ```
 
 | Part | Tool | What is changed | Goes back by |
@@ -49,7 +49,7 @@ phone  --AVRCP cover art-->  Bluetooth module (patched program)
 | Screen | files tool | a patched copy; the factory screen file stays | restart counter, or files undo |
 | Start script | files tool | a short block that picks the patched screen copy and counts the starts (`/tsd/bin/system/startup`; old one kept beside it) | files undo |
 | Receiver | files tool | the wireless adapter program | files undo |
-| Full square (**off by default**) | files tool | two or three views in the skin | files undo |
+| Full square (`SQUARE=no` leaves it out) | files tool | two or three views in the skin | files undo |
 
 Three things that trip people up:
 
@@ -72,8 +72,8 @@ Tags apply per part, so a version with one **Unit** row can still have an untest
 
 | Unit software | Screen | Receiver | Full square |
 |---|---|---|---|
-| US PQ 0478 (3G0919360JP), nav | **Unit** | **Unit** | **Failed on a unit** (skin1): the unit did not start with the view file this tool writes |
-| US PQ 0605, no nav | **Unit** | **Built** | **Built** (skin1) |
+| US PQ 0478 (3G0919360JP), nav | **Unit** | **Unit** | **Built** (skin1); the file is byte for byte one that ran on this unit |
+| US PQ 0605, no nav | **Unit** | **Built** | **Built** (skin1); the file is byte for byte one that ran on this unit |
 | EU PQ 0478 (3G0919360JL), nav | **Built** | **Built** | **Built** (skin1, skin4) |
 | EU PQ 0480 (3G0919360QT), nav | **Built** | **Built** | **Built** (skin1, skin4) |
 | EU PQ 0604, nav | **Built** | **Built** | **Built** (skin1, skin4) |
@@ -85,10 +85,16 @@ Tags apply per part, so a version with one **Unit** row can still have an untest
 less (EU 0478 and 0604 no nav: 288 and 744 bytes), the tool moves the files behind it up by 64 KB. This form started
 the screen program in an emulator (made from the 0605 file); it has never run on a unit.
 
-**Full square is switched off.** On a US PQ 0478 unit the view file written by this step kept the unit from starting
-(stuck on the start picture); it had to be recovered with an emergency update that put the factory view file back.
-The step stays in the tool behind `SQUARE=yes` for people who work on it, with a recovery way ready. Do not switch it on
-otherwise. Without it the cover is shown with the normal margin around it.
+**Full square, what happened and what changed.** The first version of this tool put the three changed entries of the
+skin's `viewhandler.zip` back unpacked ("stored"). A US PQ 0478 unit did not start with that file (stuck on the start
+picture) and had to be recovered with an emergency update that put the factory view file back. The same form had
+started in an emulator made from the 0605 software, so an emulator pass on one version says nothing about another.
+The tool now packs the changed entries again exactly as the unit's own file has them (zlib 1.3.1 built into the tool,
+level 9, same header, sizes in the record behind the data). For US PQ 0478 and 0605 the file it makes is byte for
+byte the full-square file that ran on those units before (made on a PC then); the tool checks that by sha256 and writes
+nothing otherwise. The EU files have the same form but have never run on a unit. If you ran the first version with
+the full square: run `MODE=undo` of this version; it knows only the factory file and the new file, so put the factory
+view file back by your own means if it says the file is not known. Keep a recovery way ready for the first start.
 
 Other versions: the screen step may still fit; receiver and full square are skipped until a patch file is made (`src/`).
 
@@ -209,6 +215,7 @@ All names are used only to say what the tools are for.
 ## License
 
 MIT, see [LICENSE](LICENSE). It covers this project's own code and patch files; no factory software is included.
+`src/hmipatch/zlib/` holds unchanged files of zlib 1.3.1 under the zlib licence (see `src/hmipatch/zlib/LICENSE.txt`).
 
 ## Acknowledgments
 
