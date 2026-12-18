@@ -143,7 +143,12 @@ verify() {
 	M=`ls -l $STS | while read m rest; do echo $m; done`
 	SB=$c
 	if [ $c = 3 -o $c = 5 ] && [ -x $STS ] && ksh -n $STS > /dev/null 2>&1; then say "  start script: has the fall back block, runs through the syntax check, mode $M"; else say "  start script: NOT as expected (code $c, mode $M)"; VR=1; fi
-	if [ "$M" != "-rwxrwxrwx" ]; then say "  start script: mode is $M, expected -rwxrwxrwx"; VR=1; fi
+	# The mode must be the unit's own one (units differ: -rwxrwxrwx on some, -rwxr-xr-x on others). The old
+	# script kept beside it carries that mode.
+	if [ -f $STS.before_btcover ]; then
+		MB=`ls -l $STS.before_btcover | while read m rest; do echo $m; done`
+		if [ "$M" != "$MB" ]; then say "  start script: mode is $M, the unit's own script had $MB"; VR=1; fi
+	fi
 	TV=
 	[ -f $X/tsd/var/carifs.try ] && read TV < $X/tsd/var/carifs.try
 	case "$TV" in
