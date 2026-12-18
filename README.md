@@ -54,7 +54,7 @@ phone  --AVRCP cover art-->  Bluetooth module (patched program)
 
 Three things that trip people up:
 
-1. **Run the files tool twice.** The second run, after a good restart, makes the files part permanent. Without it the unit returns to the factory screen at the 4th start, and the saved receiver and view files come back with it (this second part: **Desk**, emulator pass on a factory 0605 only; before it only the screen went back).
+1. **Run the files tool twice.** The second run, after a good restart, makes the files part permanent. Without it the unit returns to the factory screen at the 4th start, and the saved receiver and view files come back with it (this second part: installed and confirmed on a US PQ 0478 and a 0605 unit; the 4th-start restore itself is **Desk**, emulator pass on 0605 software only, it has not happened on a real unit).
 2. **The restart counter covers the screen file only.** Not the receiver, the skin, the start script or the module.
 3. **The module write takes 10 to 14 minutes.** Power and card stay in until it says FINISHED.
 
@@ -114,7 +114,7 @@ these modules: Alps UGZZF-1 01A, UGZZF-2 01A, UGZZF-1 A1A, UGZZF-2 A1A, UGZZF-2 
 reported type is not confirmed here; the 0x1A1A / C300 module that was patched is believed to be labelled UGZZF-2 A2C.
 Run the info script: it shows the type and firmware of your module and writes nothing.
 
-Picking C300 or D408 automatically in one run: **Desk**. Each was written to a unit with a single patch file.
+Picking C300 or D408 automatically in one run: **Unit** (both patch files on the card, one unit of each kind). Repeating a write that was cut off: **Unit** for D408 (the erase got no answer once; the same entry again finished the write), **Desk** for C300.
 
 Firmware files in the update packages (`bluetooth/btfirmware`): `20150522_UGZZF_X101A_D408.mot`, `20170328_UGZZF_X1A1A_C300.mot`.
 
@@ -170,7 +170,10 @@ Undo: the same script with the line `MODE=undo` at the top of `toolbox.sh`. All 
 After the install the unit counts its starts. Without the confirm run, **the 4th start uses the factory screen file again**.
 If the screen does not come up: restart up to 3 times (power knob, about 10 s each), the next start is on the factory screen.
 
-Covered: the screen file. Not covered: receiver, skin, start script, Bluetooth module. Those go back by undo only.
+Covered: the screen file, and the receiver and view files saved beside the new ones (they come back at that same start).
+Not covered: the start script itself and the Bluetooth module. A restart within seconds of a start may not be counted
+(the counter is written without a forced write to disk), so the restore can come a start or two later.
+Status: the block is installed and confirmed on two units; a restore start has only happened in an emulator (0605 software).
 
 ## Patch files
 
