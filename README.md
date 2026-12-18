@@ -20,7 +20,7 @@ packages and checked on a computer, but has never started a real unit.
 | yes | US PQ 0478, with navigation | hardware 0x101A, firmware D408 |
 | yes | US PQ 0605, without navigation | hardware 0x1A1A, firmware C300 |
 
-You also need a phone that offers the cover over Bluetooth (AVRCP 1.6 cover art). Android with Spotify is the one
+You also need a phone that offers the cover over Bluetooth (AVRCP 1.6 cover art). Android or Iphone with Spotify is the one
 seen working.
 
 If your unit is not one of these two, you would be the first to try. Read the [status tags](#status-tags) and have a
@@ -288,6 +288,3 @@ All names are used only to say what the tools are for.
 MIT, see [LICENSE](LICENSE). It covers this project's own code and patch files; no factory software is included.
 `src/hmipatch/zlib/` holds unchanged files of zlib 1.3.1 under the zlib licence (see `src/hmipatch/zlib/LICENSE.txt`).
 
-## Acknowledgments
-
-- MIB STD2 Toolbox (YOX, Olli & lprot): runs the scripts on the unit through `Run toolbox.sh`.
