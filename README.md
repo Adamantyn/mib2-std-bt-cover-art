@@ -236,7 +236,7 @@ Nothing to choose here: the tool tries every patch file and takes the one whose 
 |---|---|
 | `adapter_us0478.btp` | receiver, US PQ 0478 nav |
 | `adapter_0605.btp` | receiver, US PQ 0605 no nav and EU PQ 0604 no nav (same adapter program) |
-| `adapter_eu0478nav.btp` | receiver, EU PQ 0478 and 0480 nav |
+| `adapter_eu0478_0480nav.btp` | receiver, EU PQ 0478 and 0480 nav |
 | `adapter_eu0478plus.btp` | receiver, EU PQ 0478 and 0480 no nav |
 | `adapter_eu0604nav.btp` | receiver, EU PQ 0604 nav |
 | `view_us0478.btp`, `view_0605.btp` | full square, skin1 of US PQ 0478 nav / US PQ 0605 no nav |
