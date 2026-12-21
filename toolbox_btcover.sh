@@ -5,7 +5,8 @@
 # Run 1: installs both parts, then ONE restart. Run 2 (same entry, after the restart): makes the screen part
 # permanent. The module is not touched in run 2 when its last record on this card ended well.
 # A step that fails stops the run: part 2 is started only when every step of part 1 was done (screen, receiver,
-# full square unless SQUARE=no) and the end check found every file as expected.
+# full square unless SQUARE=no) and the end check found every file as expected. A skin whose view file no patch
+# file knows is "not supported yet": the full square is left out for it and the run goes on.
 #   MODULE=no    leaves the module part out          SQUARE=no  leaves the full square out
 #   MODE=undo    everything back: files first, then the module's saved stock program
 # Card: put the CONTENTS of files_tool/ and module_tool/ and this file at the card's root.
@@ -60,7 +61,8 @@ fstate
 STOP=
 case $FS in installed|permanent) ;; *) STOP="the files check did not end well" ;; esac
 [ -z "$STOP" ] && [ "$F2" != 0 ] && STOP="the receiver step was not done"
-[ -z "$STOP" ] && [ "$F3" != 0 ] && [ "$SQUARE" != no ] && STOP="the full square step was not done"
+# Full square 2 = this unit's skin is not supported yet: not a failure, the cover shows with a small margin.
+[ -z "$STOP" ] && [ "$F3" != 0 ] && [ "$F3" != 2 ] && [ "$SQUARE" != no ] && STOP="the full square step was not done"
 if [ -n "$STOP" ]; then
 	echo "STOPPED: $STOP."
 	echo "The module part was NOT started."
@@ -68,6 +70,11 @@ if [ -n "$STOP" ]; then
 	echo "To go back (files only, the module was not"
 	echo "changed): MODE=undo MODULE=no with this entry."
 	exit 0
+fi
+if [ "$F3" = 2 ]; then
+	echo "Full square: this skin is not supported yet."
+	echo "Not a failure: the cover shows with a small"
+	echo "margin. Going on."
 fi
 MR=0
 if [ -z "$HAVEMOD" ]; then

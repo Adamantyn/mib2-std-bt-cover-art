@@ -82,6 +82,15 @@ say "Patching $SRC (about 1 minute)..."
 . $RW
 rm -f $CAR.new
 $TOOL patch $SRC $CAR.new >> $R 2>&1; P=$?
+if [ $P = 4 ]; then
+	# Code 4 = the class file inside this screen file was changed by an EARLIER mod and its zip checksum was left at
+	# the factory value. "patchmod" accepts that one thing and checks every OTHER file in the screen program and the
+	# whole-image checksum, so it goes on for a deliberate change and still stops on damage. A unit without such a
+	# mod never gets here (plain "patch" ends with 0).
+	say "The screen file carries an earlier mod (class checksum not updated). Checking all other files, then patching..."
+	rm -f $CAR.new
+	$TOOL patchmod $SRC $CAR.new >> $R 2>&1; P=$?
+fi
 if [ $P != 0 -o ! -f $CAR.new ]; then
 	rm -f $CAR.new; sync
 	. $RO
@@ -120,7 +129,7 @@ if [ $S = 0 -o $S = 5 ]; then
 	M1=`mode $ST`
 	if [ $A != 0 -o "$M1" != "$M0" -o ! -x $ST ]; then
 		cp -p $ST.before_btcover $ST.new && mv -f $ST.new $ST
-		chmod 777 $ST; sync
+		sync   # "cp -p" has put the unit's own mode back; no fixed 0777 (some units have 0755)
 		rm -f $CAR.new $GEN; sync
 		say "ERROR after replacing the start script ($A '$M1'): the old one was put back. DO NOT RESTART before checking these two lines (both must start with $M0):"
 		ls -l $ST $ST.before_btcover; ls -l $ST $ST.before_btcover >> $R 2>&1

@@ -172,6 +172,9 @@ have an untested part.
 | EU PQ 0604, no nav | **Built**, moved form | **Built** | **Built** (skin1, skin4) |
 
 Other versions: the screen step may still fit; receiver and full square are skipped until a patch file is made (`src/`).
+A skin whose view file no patch file knows (another version, or a modded skin) is "not supported yet": the full
+square is left out for that skin, the cover shows with a small margin, and the run goes on. An unknown receiver
+still stops the run, because without it there is no picture.
 
 **Moved form.** The screen patch needs 928 bytes of free room behind `MIBHMI.jxe` inside the screen file. Where there
 is less (EU 0478 and 0604 no nav: 288 and 744 bytes), the tool moves the files behind it up by 64 KB. This form
@@ -239,6 +242,7 @@ Nothing to choose here: the tool tries every patch file and takes the one whose 
 | `view_us0478.btp`, `view_0605.btp` | full square, skin1 of US PQ 0478 nav / US PQ 0605 no nav |
 | `view_eu*_skin1/4.btp` | full square, EU nav units |
 | `view_eu*_nonav_skin1/4.btp` | full square, EU no nav units |
+| `view_eu0480zr_skin1/4/5/6/8.btp` | full square, EU ZR 0480 nav units (factory skins) |
 | `c300.covp`, `d408.covp` | module program, firmware C300 / D408 |
 
 ## Words used here

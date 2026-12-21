@@ -9,6 +9,9 @@
  *                                      (the block proven on the 0605 unit).  Only when the one mount line is found.
  *   hmipatch same A B                  compares two files (the unit may have no cmp).
  *   hmipatch probe IN.ifs              reads and checks only; prints what it found.
+ *   hmipatch patchmod IN OUT           as "patch", but accepts a class file whose zip checksum is stale because
+ *                                      ANOTHER mod changed it; then every other file in the jxe must still check
+ *                                      out, and the output gets a correct checksum.  "probemod" = the same for probe.
  *   hmipatch apply IN PATCHFILE OUT    patches another unit file (adapter program, view file) with a patch file that
  *                                      holds own bytes only; IN and the result are checked by sha256.  See "apply" below.
  *   hmipatch check IN PATCHFILE        says whether the patch file fits IN; writes nothing.
@@ -535,6 +538,7 @@ static void patch_rom(void) {
 #define BLKSZ 65536u
 #define SLACK 8192u     /* most the class file may grow */
 static int force_move;     /* test switch "patchmove": move the files behind even when there is room */
+static int allow_mod;      /* "patchmod": the class file was changed by another mod, its zip checksum is stale */
 static int do_patch(const char *inp, const char *outp, int probe) {
     u32 dl; u8 *d = slurp(inp, &dl);
     need(dl > 0x200 && g32(d + 0x20) == 0x104 && cks(d, 0x104) == 0, "not a screen image file (header)");
@@ -589,7 +593,35 @@ static int do_patch(const char *inp, const char *outp, int probe) {
     u32 data_at = rlo + 30 + g16(jx + rlo + 26) + g16(jx + rlo + 28);
     need(data_at + rcs <= after && (joff + data_at) % 4 == 0, "class file place in the zip");
     u32 desc = after - (data_at + rcs); need(desc == 0 || desc == 12 || (desc == 16 && g32(jx + data_at + rcs) == 0x08074b50), "zip entry trailer");
-    need(crc32z(jx + data_at, rcs) == g32(jx + rcd + 16), "class file checksum in the zip is wrong before the change");
+    if (crc32z(jx + data_at, rcs) != g32(jx + rcd + 16)) {
+        /* Some units carry another mod that changed the class file and left the zip checksum at the factory value.
+           Nothing on the unit reads that checksum, so such a unit runs; our tool refuses it, because a wrong checksum
+           alone does not say whether the file was changed on purpose or damaged.  With "patchmod" the user says the
+           file was changed on purpose, and we then ask the file itself: every OTHER entry of the jxe must still check
+           out.  Damage does not land in one entry and leave 4572 of them right.  The image checksum (above) has
+           already been verified as well, so the bytes are the ones the unit was running.  Our own output gets a
+           correct checksum written in either case. */
+        if (!allow_mod) {
+            /* Distinct exit 4 (not the usual 2): this is the ONE refusal a caller may safely auto-retry with
+               patchmod, because patchmod re-checks every other jxe entry and the image checksum above. */
+            say("STOPPED, nothing written: class file checksum in the zip is wrong before the change\n");
+            exit(4);
+        }
+        u32 others = 0;
+        for (u32 cc = cdoff; cc < eo; cc += 46 + g16(jx + cc + 28) + g16(jx + cc + 30) + g16(jx + cc + 32)) {
+            if (cc == rcd) continue;
+            u32 lo2 = g32(jx + cc + 42), cs2 = g32(jx + cc + 20);
+            need(g16(jx + cc + 10) == 0, "a file in the jxe is not stored plain");
+            need(lo2 + 30 < jsz && g32(jx + lo2) == 0x04034b50, "zip entry header");
+            u32 d2 = lo2 + 30 + g16(jx + lo2 + 26) + g16(jx + lo2 + 28);
+            need(d2 + cs2 <= jsz, "zip entry place");
+            need(crc32z(jx + d2, cs2) == g32(jx + cc + 16), "another file in the jxe has a wrong checksum too");
+            others++;
+        }
+        say("NOTE: the class file was changed by another patch (its zip checksum is the factory one, the data is not).\n"
+            "      The other %u files in the jxe all check out and the image checksum is good, so this is a deliberate\n"
+            "      change, not damage. Going on; the output gets a correct checksum.\n", others);
+    }
     say("screen image %u bytes, unpacked %u, %u files; MIBHMI.jxe %u bytes, free behind it %u; class file %u bytes\n", dl, isz, nfiles, jsz, room, rcs);
     /* the patch: the zip's tail is taken out of the way first */
     u32 tail_at = data_at + rcs, tail_len = jsz - tail_at; u8 *tail = malloc(tail_len + 1); need(tail, "not enough memory"); memcpy(tail, jx + tail_at, tail_len);
@@ -950,6 +982,8 @@ int main(int argc, char **argv) {
     if (argc == 4 && strcmp(argv[1], "check") == 0) return do_apply(argv[2], argv[3], 0);
     if (argc == 4 && strcmp(argv[1], "patch") == 0) return do_patch(argv[2], argv[3], 0);
     if (argc == 4 && strcmp(argv[1], "patchmove") == 0) { force_move = 1; return do_patch(argv[2], argv[3], 0); }
+    if (argc == 4 && strcmp(argv[1], "patchmod") == 0) { allow_mod = 1; return do_patch(argv[2], argv[3], 0); }
+    if (argc == 3 && strcmp(argv[1], "probemod") == 0) { allow_mod = 1; return do_patch(argv[2], 0, 1); }
     if (argc == 3 && strcmp(argv[1], "probe") == 0) return do_patch(argv[2], 0, 1);
     if (argc == 4 && strcmp(argv[1], "startup") == 0) return do_startup(argv[2], argv[3], 0);
     if (argc == 3 && strcmp(argv[1], "startupprobe") == 0) return do_startup(argv[2], 0, 1);
@@ -958,6 +992,10 @@ int main(int argc, char **argv) {
         if (a == b && memcmp(x, y, a) == 0) { say("same (%u bytes)\n", a); return 0; }
         say("DIFFERENT (%u / %u bytes)\n", a, b); return 1;
     }
-    say("hmipatch patch IN.ifs OUT.ifs | probe IN.ifs | startup IN OUT | startupprobe IN | same A B | apply IN PATCHFILE OUT | check IN PATCHFILE\n");
+    if (argc == 3 && strcmp(argv[1], "cksum") == 0) {   /* for units with no cksum: a self-consistent CRC + size */
+        u32 n; u8 *x = slurp(argv[2], &n);
+        say("%u %u %s\n", crc32z(x, n), n, argv[2]); return 0;
+    }
+    say("hmipatch patch IN.ifs OUT.ifs | patchmod IN OUT | probe IN.ifs | probemod IN.ifs | startup IN OUT | startupprobe IN | same A B | cksum FILE | apply IN PATCHFILE OUT | check IN PATCHFILE\n");
     return 2;
 }

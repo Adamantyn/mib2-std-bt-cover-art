@@ -73,6 +73,9 @@ swap() {
 install() {
 	fits $1 $2
 	if [ $ST = 3 ]; then say "  $4: already done."; return 0; fi
+	# A view file no patch file knows is not a failure: that skin is not supported yet. It is left as it is (code 2)
+	# and the cover shows with the small margin. An unknown receiver stays a stop: without it there is no picture.
+	if [ $ST != 0 ] && [ $2 = view ]; then say "  $4: this skin's view file is not supported yet. Left as it is, the cover shows with a small margin."; ls -l $1 >> $R 2>&1; return 2; fi
 	if [ $ST != 0 ]; then say "  $4: this unit's file is not one the patch files know. Not changed."; ls -l $1 >> $R 2>&1; return 1; fi
 	pn=${PF##*/}; say "  $4: patch file $pn"
 	cp $1 $3; sync
@@ -116,16 +119,17 @@ receiver() {   # $1 = install | undo
 	fi
 	undo $A adapter $D/undo/adapter.old receiver
 }
-square() {   # $1 = install | undo
-	r=1; k=0
+square() {   # $1 = install | undo.  Returns 0 = every skin done, 2 = no error but a skin is not supported yet, 1 = error
+	r=0; k=0; u=0
 	for f in $X/tsd/hmi/Resources/skin*/viewhandler.zip; do
 		[ -f $f ] || continue
 		k=$((k+1)); d=${f%/viewhandler.zip}; d=${d##*/}
 		$1 $f view $D/undo/viewhandler_$d.old "full square ($d)"; q=$?
-		[ $k = 1 ] && r=$q
-		[ $q != 0 ] && r=1
+		[ $q = 2 ] && u=1
+		[ $q != 0 ] && [ $q != 2 ] && r=1
 	done
-	if [ $k = 0 ]; then say "  full square: no view file found. Not changed."; fi
+	if [ $k = 0 ]; then say "  full square: no view file found. Not changed."; r=1; fi
+	[ $r = 0 ] && [ $u = 1 ] && r=2
 	return $r
 }
 
@@ -136,7 +140,12 @@ verify() {
 	STS=$X/tsd/bin/system/startup
 	say "Check of the unit's files (read only):"
 	$T probe $HMI > /dev/null 2>&1; c=$?
-	if [ $c = 0 ]; then say "  factory screen file: unpatched, as it must be"; else say "  factory screen file: NOT as expected (code $c)"; VR=1; fi
+	# Code 4 = the factory file carries an earlier mod that did not update the class checksum (see the screen step).
+	# "probemod" accepts that one thing and checks every other file in it.
+	if [ $c = 4 ]; then $T probemod $HMI > /dev/null 2>&1; [ $? = 0 ] && c=mod; fi
+	if [ $c = 0 ]; then say "  factory screen file: unpatched, as it must be"
+	elif [ $c = mod ]; then say "  factory screen file: unpatched, carries an earlier mod (class checksum not updated), all other files in it check out"
+	else say "  factory screen file: NOT as expected (code $c)"; VR=1; fi
 	$T probe $CAR > /dev/null 2>&1; c=$?
 	if [ $c = 3 ]; then say "  patched screen copy: is the patched image"; else say "  patched screen copy: NOT as expected (code $c)"; VR=1; fi
 	$T startupprobe $STS > /dev/null 2>&1; c=$?
@@ -254,7 +263,7 @@ else
 fi
 sync
 . $RO
-say "Result: screen OK, receiver $r2, full square $r3   (0 = OK, 1 = not done)"
+say "Result: screen OK, receiver $r2, full square $r3   (0 = OK, 1 = not done, 2 = skin not supported yet)"
 verify
 backlist
 TV=
